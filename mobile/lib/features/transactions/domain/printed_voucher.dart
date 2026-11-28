@@ -104,15 +104,17 @@ String _s(Object? v) => v == null ? '' : '$v'.trim();
 double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 Map _m(Object? v) => v is Map ? v : const {};
 
-/// A line's extra fields as printed: its remarks in brackets on one line, without a caption ("(Gift wrap)"); any other
-/// field with its caption ("Batch: B12").
-List<String> extraLines(List<(String, String)> extras) {
+/// A line's product as printed: its remarks after it in brackets on the same line, without a caption
+/// ("Tomato (salt high)").
+String productWithRemarks(String product, List<(String, String)> extras) {
   final remarks = [for (final (label, value) in extras) if (label.toLowerCase() == 'remarks' && value.isNotEmpty) value];
-  return [
-    if (remarks.isNotEmpty) '(${remarks.join(', ').replaceAll(RegExp(r'\s*\n\s*'), ' ')})',
-    for (final (label, value) in extras) if (label.toLowerCase() != 'remarks' && value.isNotEmpty) '$label: $value',
-  ];
+  return remarks.isEmpty ? product : '$product (${remarks.join(', ').replaceAll(RegExp(r'\s*\n\s*'), ' ')})';
 }
+
+/// A line's other extra fields, each with its caption ("Batch: B12").
+List<String> extraLines(List<(String, String)> extras) => [
+      for (final (label, value) in extras) if (label.toLowerCase() != 'remarks' && value.isNotEmpty) '$label: $value',
+    ];
 
 /// The points earned on the bill and the customer's balance, on one line ("Points earned: 12  |  Balance: 340").
 String pointsLine(double earned, double? balance) => [

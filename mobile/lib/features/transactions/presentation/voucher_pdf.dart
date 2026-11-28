@@ -119,7 +119,7 @@ Future<Uint8List> _voucherPdf(VoucherType type, PrintedVoucher v, {Bank? bank, U
               pw.Padding(
                 padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                  pw.Text(l.product, style: bold),
+                  pw.Text(productWithRemarks(l.product, l.extras), style: bold),
                   if (l.description.isNotEmpty && l.description != l.product) pw.Text(l.description, style: small),
                   for (final text in extraLines(l.extras)) pw.Text(text, style: small),
                 ]),

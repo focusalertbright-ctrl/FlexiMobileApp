@@ -43,8 +43,10 @@ Future<ItemPage<MasterOption>> masterPage(CompanyScopedDb db, String kind, Strin
 
 /// A master's groups (inactive ones too) by name or code from its list [view]; detail is the group it sits under
 /// ([groupColumn]; not for a top group) and Inactive. [tag] is 1 for a group.
-Future<List<MasterOption>> _groupList(CompanyScopedDb db, String view, String groupColumn, String query, int limit) async {
+/// [types]: only groups of these account types (the Account Master's).
+Future<List<MasterOption>> _groupList(CompanyScopedDb db, String view, String groupColumn, String query, int limit, {List<int>? types}) async {
   var q = db.select(view, 'mid, name, code, grpid, $groupColumn, status').eq('grpchk', 1).neq('mid', 0);
+  if (types != null) q = q.inFilter('acctype', types);
   if (query.isNotEmpty) {
     final p = searchPattern(query);
     q = q.or('name.ilike.$p,code.ilike.$p');
@@ -62,8 +64,14 @@ Future<List<MasterOption>> _groupList(CompanyScopedDb db, String view, String gr
 
 /// What sits directly in group [groupId] of a master's list [view]: its groups first, then its records, by name or
 /// code. [tag] is 1 for a group.
-Future<List<MasterOption>> _inGroup(CompanyScopedDb db, String view, int groupId, String query, int limit) async {
+/// [types] / [except]: only records and groups of these account types, leaving those ids out (the Account Master's).
+Future<List<MasterOption>> _inGroup(CompanyScopedDb db, String view, int groupId, String query, int limit,
+    {List<int>? types, List<int> except = const []}) async {
   var q = db.select(view, 'mid, name, code, grpchk, status').eq('grpid', groupId).neq('mid', 0).neq('mid', groupId);
+  if (types != null) q = q.inFilter('acctype', types);
+  for (final id in except) {
+    q = q.neq('mid', id);
+  }
   if (query.isNotEmpty) {
     final p = searchPattern(query);
     q = q.or('name.ilike.$p,code.ilike.$p');
@@ -214,12 +222,15 @@ class CustomerRepository {
   Future<RpcResult> saveGroup(AccountGroupInput input) async =>
       RpcResult.fromJson(await _db.rpc<dynamic>('save_account_group', params: {'p_input': input.toJson()}));
 
-  /// The Accounts list's Groups: every account group (inactive ones too) by name or code; detail is the group it sits
-  /// under (and Inactive). [tag] is 1 for a group.
-  Future<List<MasterOption>> groupList(String query, {int limit = 200}) => _groupList(_db, 'flview_accountmaster', 'accountgroup', query, limit);
+  /// The Accounts list's Groups: the account groups (inactive ones too) of the types the Accounts list shows
+  /// ([groupTypes]), by name or code; detail is the group it sits under (and Inactive). [tag] is 1 for a group.
+  Future<List<MasterOption>> groupList(String query, {int limit = 200}) =>
+      _groupList(_db, 'flview_accountmaster', 'accountgroup', query, limit, types: groupTypes);
 
-  /// What sits directly in group [groupId]: its groups first, then its accounts. [tag] is 1 for a group.
-  Future<List<MasterOption>> inGroup(int groupId, String query, {int limit = 500}) => _inGroup(_db, 'flview_accountmaster', groupId, query, limit);
+  /// What sits directly in group [groupId]: its groups first, then its accounts, of the types the Accounts list shows
+  /// (without Opening / Closing Stock). [tag] is 1 for a group.
+  Future<List<MasterOption>> inGroup(int groupId, String query, {int limit = 500}) =>
+      _inGroup(_db, 'flview_accountmaster', groupId, query, limit, types: groupTypes, except: stockAccounts);
 
   /// A stored group as its form shows it; null when it is gone.
   Future<AccountGroupInput?> loadGroup(int id) async {

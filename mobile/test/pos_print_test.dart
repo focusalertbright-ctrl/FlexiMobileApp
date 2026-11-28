@@ -40,10 +40,12 @@ void main() {
     expect(walkIn.lines.single.extras, isEmpty);
   });
 
-  test('remarks print in brackets on one line without a caption; other fields keep theirs', () {
-    expect(extraLines(bill.lines.single.extras), ['(Gift wrap)']);
-    expect(extraLines([('Remarks', 'No onion'), ('Remarks', 'extra\nspicy'), ('Batch', 'B12'), ('Remarks', '')]), ['(No onion, extra spicy)', 'Batch: B12']);
-    expect(extraLines(const []), isEmpty);
+  test('remarks print after the product in brackets on its line, without a caption; other fields keep theirs', () {
+    expect(productWithRemarks('Tomato', const [('Remarks', 'salt high')]), 'Tomato (salt high)');
+    expect(productWithRemarks('Tomato', const [('Remarks', 'No onion'), ('Remarks', 'extra\nspicy'), ('Remarks', '')]), 'Tomato (No onion, extra spicy)');
+    expect(productWithRemarks('Tomato', const []), 'Tomato');
+    expect(extraLines(bill.lines.single.extras), isEmpty);
+    expect(extraLines(const [('Remarks', 'x'), ('Batch', 'B12')]), ['Batch: B12']);
   });
 
   test('points earned and the balance print on one line', () {
