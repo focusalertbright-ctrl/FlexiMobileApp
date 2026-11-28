@@ -86,8 +86,14 @@ Future<List<MasterOption>> _inGroup(CompanyScopedDb db, String view, int groupId
 
 /// Reports › Masters (public.master_group_report): every account or product ([kind]) under a group and the groups
 /// below it (0: all), in group then name order.
-Future<List<MasterReportRow>> masterGroupReport(CompanyScopedDb db, String kind, int groupId) async {
-  final rows = await db.rpc<dynamic>('master_group_report', params: {'p_kind': kind, 'p_group': groupId});
+/// [types] / [except]: accounts of these account types only, leaving those ids out.
+Future<List<MasterReportRow>> masterGroupReport(CompanyScopedDb db, String kind, int groupId, {List<int>? types, List<int>? except}) async {
+  final rows = await db.rpc<dynamic>('master_group_report', params: {
+    'p_kind': kind,
+    'p_group': groupId,
+    'p_types': ?types,
+    'p_except': ?except,
+  });
   return [for (final r in rows as List? ?? const []) MasterReportRow(Map<String, dynamic>.from(r as Map))];
 }
 
@@ -253,8 +259,9 @@ class CustomerRepository {
     );
   }
 
-  /// Every account under [groupId] and the groups below it (0: all), with its details.
-  Future<List<MasterReportRow>> groupReport(int groupId) => masterGroupReport(_db, 'account', groupId);
+  /// Every account under [groupId] and the groups below it (0: all), with its details; only the types the Accounts
+  /// list shows, without Opening / Closing Stock.
+  Future<List<MasterReportRow>> groupReport(int groupId) => masterGroupReport(_db, 'account', groupId, types: groupTypes, except: stockAccounts);
 
   Future<RpcResult> delete(int id) async =>
       RpcResult.fromJson(await _db.rpc<dynamic>('delete_master', params: {'p_master': 'account', 'p_id': id}));
