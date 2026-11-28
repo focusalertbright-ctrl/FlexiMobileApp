@@ -3,7 +3,8 @@
 --     npx -y supabase@2.119.0 db query --linked -f supabase/tests/app_saves_smoke.sql
 -- Masters are new records built as the app's "new" forms build them; vouchers are the company's latest voucher of each
 -- type the app enters, saved again as a new one (no adjustments). Each row: company, step, result. "ok" saved,
--- "refused: ..." is the server's own message to the user (a validation, a plan limit), "ERROR: ..." is a fault.
+-- "refused: ..." is the server's own message to the user (a validation, a plan limit, a read-only company whose trial
+-- or plan has ended), "ERROR: ..." is a fault.
 -- The last row counts the ERRORs (0 to pass).
 
 begin;
@@ -48,7 +49,7 @@ begin
              'productTypeId', ptype, 'isActive', true));
       insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
       grp := coalesce((r ->> 'id')::int, 1);
-    exception when others then insert into t_out (company, step, result) values (co.name, step, 'ERROR: ' || sqlerrm); grp := 1;
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm); grp := 1;
     end;
 
     -- Product in that group.
@@ -63,17 +64,42 @@ begin
              'conversionValues', '[null,null,null]'::jsonb, 'sellingRates', '[10,0,0]'::jsonb, 'buyingRates', '[8,0,0]'::jsonb,
              'barcode2', '', 'warehouseId', 0, 'costCenterId', 0, 'reorderLevel', 0, 'rateType', 0, 'custom', '{}'::jsonb));
       insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
-    exception when others then insert into t_out (company, step, result) values (co.name, step, 'ERROR: ' || sqlerrm);
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
     end;
 
     -- Account group under a customer group; then a customer under it, with an existing customer's city.
     begin
       step := 'account group';
+      r := null;
       select fmasterid into acgrp from public.fl_customermaster where company_id = c and fisgrp = 1 and faccountype = 7 order by fmasterid limit 1;
       r := public.save_account_group(c, jsonb_build_object('name', tag || ' accgrp', 'parentId', acgrp, 'accountTypeId', 7, 'isActive', true));
       insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
       acgrp := coalesce((r ->> 'id')::int, acgrp);
-    exception when others then insert into t_out (company, step, result) values (co.name, step, 'ERROR: ' || sqlerrm);
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
+    end;
+    -- The group edited as the app's group form saves it (loaded with account_group); a built-in group is refused.
+    begin
+      step := 'account group edit';
+      if (r ->> 'ok') = 'true' then
+        r := public.account_group(c, acgrp);
+        r := public.save_account_group(c, jsonb_build_object('id', acgrp, 'name', tag || ' accgrp2', 'code', r ->> 'code',
+               'parentId', (r ->> 'parentId')::int, 'accountTypeId', (r ->> 'accountTypeId')::int, 'isActive', true));
+        insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
+      end if;
+      step := 'built-in group refused';
+      r := public.save_account_group(c, jsonb_build_object('id', 18, 'name', 'SUNDRY DEBTORS', 'parentId', 13, 'accountTypeId', 7, 'isActive', true));
+      insert into t_out (company, step, result) values (co.name, step,
+        case when r ->> 'message' like '%built-in%' then 'ok' else 'ERROR: not refused: ' || r::text end);
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
+    end;
+    -- Reports › Masters, as the app asks for them.
+    begin
+      step := 'account list report';
+      insert into t_out (company, step, result) values (co.name, step, 'ok: ' ||
+        jsonb_array_length(public.master_group_report(c, 'account', 0, array[4, 5, 7, 8, 9, 13, 14, 15, 16, 17, 18], array[21, 22])) || ' accounts');
+      step := 'product list report';
+      insert into t_out (company, step, result) values (co.name, step, 'ok: ' || jsonb_array_length(public.master_group_report(c, 'product', 0)) || ' products');
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
     end;
     begin
       step := 'account (customer)';
@@ -83,7 +109,7 @@ begin
              'phone', '', 'email', '', 'address', '', 'pin', '', 'cityId', coalesce(city.fmasterid, 0), 'stateId', coalesce(city.fstate, 0),
              'countryId', coalesce(city.fcountry, 0), 'creditLimit', 0, 'creditDays', 0, 'paymentTermsId', 0));
       insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
-    exception when others then insert into t_out (company, step, result) values (co.name, step, 'ERROR: ' || sqlerrm);
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
     end;
 
     -- City, payment terms, unit, bank.
@@ -92,26 +118,26 @@ begin
       r := public.save_simple_master(c, 'city', jsonb_build_object('id', 0, 'name', tag || ' city', 'code', '', 'stateId', coalesce(city.fstate, 0),
              'countryId', coalesce(city.fcountry, 0), 'isActive', true));
       insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
-    exception when others then insert into t_out (company, step, result) values (co.name, step, 'ERROR: ' || sqlerrm);
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
     end;
     begin
       step := 'payment terms';
       r := public.save_simple_master(c, 'paymentterms', jsonb_build_object('id', 0, 'name', tag || ' terms', 'code', '', 'creditDays', '15', 'isActive', true));
       insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
-    exception when others then insert into t_out (company, step, result) values (co.name, step, 'ERROR: ' || sqlerrm);
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
     end;
     begin
       step := 'unit';
       r := public.save_simple_master(c, 'unit', jsonb_build_object('id', 0, 'name', left(tag, 12) || 'u', 'code', '', 'decimalPoints', '2', 'isActive', true));
       insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
-    exception when others then insert into t_out (company, step, result) values (co.name, step, 'ERROR: ' || sqlerrm);
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
     end;
     begin
       step := 'bank';
       r := public.save_bank_master(c, jsonb_build_object('id', 0, 'name', tag || ' bank', 'accountNo', '123456789', 'ifsc', 'SBIN0000001',
              'bankName', 'Test Bank', 'branch', 'Main', 'address', '', 'printOnInvoice', false));
       insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
-    exception when others then insert into t_out (company, step, result) values (co.name, step, 'ERROR: ' || sqlerrm);
+    exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
     end;
 
     -- Each voucher type the app enters: the latest one saved again as new.
@@ -130,7 +156,7 @@ begin
           r := public.save_voucher_once(c, v.vind, inp, false, gen_random_uuid());
           insert into t_out (company, step, result) values (co.name, step, pg_temp.res(r));
         end if;
-      exception when others then insert into t_out (company, step, result) values (co.name, step, 'ERROR: ' || sqlerrm);
+      exception when others then insert into t_out (company, step, result) values (co.name, step, case when sqlerrm like '%Read-Only mode%' then 'refused: ' else 'ERROR: ' end || sqlerrm);
       end;
     end loop;
 
