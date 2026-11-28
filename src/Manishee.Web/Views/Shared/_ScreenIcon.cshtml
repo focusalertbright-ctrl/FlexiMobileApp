@@ -1,0 +1,161 @@
+@model string
+@* A screen's icon, by its controller name ("SalesInvoice", "AccountMaster", ...): line drawings in the colour of the
+   module (Sales green, Purchase orange, Cash And Bank teal, Masters indigo, Admin slate). ViewData["IconSize"] = "sm" gives the
+   small, untiled menu size. *@
+@{
+    var (module, paths) = Model switch
+    {
+        // ---- vouchers
+        // Invoice: a receipt with a torn edge and lines.
+        "SalesInvoice" => ("sales", "<path d=\"M6 2h12v20l-3-2-3 2-3-2-3 2z\"/><path d=\"M9 7h6M9 11h6M9 15h4\"/>"),
+        // Sales return: the receipt with a back arrow.
+        "SalesReturn" => ("sales", "<path d=\"M6 2h12v20l-3-2-3 2-3-2-3 2z\"/><path d=\"M10 8 8 10l2 2\"/><path d=\"M8 10h5a2.5 2.5 0 0 1 0 5h-2\"/>"),
+        // Purchase bill: a shopping cart.
+        "PurchaseBill" => ("purchase", "<circle cx=\"9\" cy=\"20\" r=\"1.3\"/><circle cx=\"18\" cy=\"20\" r=\"1.3\"/><path d=\"M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H6\"/>"),
+        // Purchase return: the cart with a back arrow above it.
+        "PurchaseReturn" => ("purchase", "<circle cx=\"9\" cy=\"20\" r=\"1.3\"/><circle cx=\"18\" cy=\"20\" r=\"1.3\"/><path d=\"M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L20 9\"/><path d=\"M12 4 10 6l2 2\"/><path d=\"M10 6h6a2 2 0 0 1 2 2v1\"/>"),
+        // Point of sale: a till (screen on a cash drawer).
+        "Pos" => ("sales", "<path d=\"M7 3h10v7H7z\"/><path d=\"M12 10v3\"/><path d=\"M3 13h18v8H3z\"/><path d=\"M7 17h4\"/>"),
+        // Receipt: money coming in (an arrow into a wallet).
+        "Receipt" => ("cash", "<path d=\"M3 9h18v11H3z\"/><path d=\"M16 14.5h2\"/><path d=\"M12 2v5\"/><path d=\"m9.5 4.5 2.5 2.5 2.5-2.5\"/>"),
+        // Payment: money going out (an arrow out of a wallet).
+        "Payment" => ("cash", "<path d=\"M3 9h18v11H3z\"/><path d=\"M16 14.5h2\"/><path d=\"M12 7V2\"/><path d=\"M9.5 4.5 12 2l2.5 2.5\"/>"),
+        // Petty cash: a coin with a small arrow out.
+        "PettyCash" => ("cash", "<circle cx=\"10\" cy=\"13\" r=\"7\"/><path d=\"M10 10v6M8 11.5h3a1.5 1.5 0 0 1 0 3H8\"/><path d=\"M17 7l4-4M18 3h3v3\"/>"),
+        // Journal: an open book (a ledger).
+        "Journal" => ("cash", "<path d=\"M2 5c3-1.5 7-1.5 10 1 3-2.5 7-2.5 10-1v14c-3-1.5-7-1.5-10 1-3-2.5-7-2.5-10-1z\"/><path d=\"M12 6v14\"/>"),
+        // Contra: two opposite arrows (cash to bank and back).
+        "Contra" => ("cash", "<path d=\"M4 8h14\"/><path d=\"m15 5 3 3-3 3\"/><path d=\"M20 16H6\"/><path d=\"m9 13-3 3 3 3\"/>"),
+        // Opening balance: scales.
+        "OpeningBalance" => ("cash", "<path d=\"M12 3v18M7 21h10M5 6h14\"/><path d=\"m5 6-3 7a3 3 0 0 0 6 0z\"/><path d=\"m19 6-3 7a3 3 0 0 0 6 0z\"/>"),
+
+        // Purchase order: a clipboard with a list.
+        "PurchaseOrder" => ("purchase", "<path d=\"M8 4h8v3H8z\"/><path d=\"M6 5H5v16h14V5h-1\"/><path d=\"M8 11h8M8 15h8M8 19h5\"/>"),
+        // Good received note: a box with a tick (goods in).
+        "GoodReceivedNote" => ("purchase", "<path d=\"M3 7.5 12 3l9 4.5-9 4.5z\"/><path d=\"M3 7.5v9L12 21l9-4.5v-9\"/><path d=\"m14 15.5 1.8 1.8 3.2-3.3\"/>"),
+        // Debit note: a page with a minus.
+        "DebitNote" => ("purchase", "<path d=\"M6 2h9l4 4v16H6z\"/><path d=\"M15 2v4h4\"/><path d=\"M9 14h6\"/>"),
+        // Sales order: a clipboard with a list.
+        "SalesOrder" => ("sales", "<path d=\"M8 4h8v3H8z\"/><path d=\"M6 5H5v16h14V5h-1\"/><path d=\"M8 11h8M8 15h8M8 19h5\"/>"),
+        // Delivery note: a delivery truck.
+        "DeliveryNote" => ("sales", "<path d=\"M2 6h11v10H2z\"/><path d=\"M13 9h4l3.5 3.5V16H13\"/><circle cx=\"6.5\" cy=\"18\" r=\"1.8\"/><circle cx=\"16.5\" cy=\"18\" r=\"1.8\"/>"),
+        // Credit note: a page with a plus.
+        "CreditNote" => ("sales", "<path d=\"M6 2h9l4 4v16H6z\"/><path d=\"M15 2v4h4\"/><path d=\"M9 14h6M12 11v6\"/>"),
+        // Estimation: a calculator.
+        "Estimation" => ("sales", "<path d=\"M5 2h14v20H5z\"/><path d=\"M8 5h8v4H8z\"/><path d=\"M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01\" stroke-width=\"2.4\"/>"),
+        // Sales quotation: a speech bubble with lines.
+        "SalesQuotation" => ("sales", "<path d=\"M4 4h16v12H9l-5 4z\"/><path d=\"M8 8h8M8 12h5\"/>"),
+
+        // Opening stock: stacked boxes with a flag (the starting count).
+        "OpeningStock" => ("stock", "<path d=\"M3 13h8v8H3zM13 13h8v8h-8zM8 5h8v8H8z\"/><path d=\"M12 5V2l3 1.2-3 1.2\"/>"),
+        // Stock excess: a box with a plus.
+        "StockExcess" => ("stock", "<path d=\"M3 7.5 12 3l9 4.5-9 4.5z\"/><path d=\"M3 7.5v9L12 21l9-4.5v-9\"/><path d=\"M16 14v4M14 16h4\"/>"),
+        // Stock shortage: a box with a minus.
+        "StockShortage" => ("stock", "<path d=\"M3 7.5 12 3l9 4.5-9 4.5z\"/><path d=\"M3 7.5v9L12 21l9-4.5v-9\"/><path d=\"M14 16h4\"/>"),
+
+        // ---- modules (Reports menu) and the Reports menu itself
+        // Stock: shelves of boxes.
+        "Stock" => ("stock", "<path d=\"M3 21h18M3 12h18M4 3h7v9H4zM13 6h7v6h-7zM5 14h6v7H5zM13 15h6v6h-6z\"/>"),
+        // Purchase: a shopping bag.
+        "Purchase" => ("purchase", "<path d=\"M5 8h14l-1 13H6z\"/><path d=\"M9 8V6a3 3 0 0 1 6 0v2\"/>"),
+        // Cash And Bank: a bank note.
+        "CashAndBank" => ("cash", "<path d=\"M2 6h20v12H2z\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/><path d=\"M6 9.5v5M18 9.5v5\"/>"),
+        // Sales: a rising chart line.
+        "Sales" => ("sales", "<path d=\"M3 20h18\"/><path d=\"m4 15 5-5 4 3 7-7\"/><path d=\"M15 6h5v5\"/>"),
+        // Masters: a grid of four tiles (header menu).
+        "Masters" => ("", "<path d=\"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z\"/>"),
+        // Admin: a gear (header menu).
+        "Admin" => ("", "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\"/>"),
+        // Receivables / Payables (ageing): a clock, with money coming in or going out.
+        "Receivables" => ("sales", "<circle cx=\"11\" cy=\"13\" r=\"8\"/><path d=\"M11 9v4l2.5 1.5\"/><path d=\"M20 2v5M17.5 4.5 20 7l2.5-2.5\"/>"),
+        "Payables" => ("purchase", "<circle cx=\"11\" cy=\"13\" r=\"8\"/><path d=\"M11 9v4l2.5 1.5\"/><path d=\"M20 7V2M17.5 4.5 20 2l2.5 2.5\"/>"),
+        // Resave: two circling arrows (in the header it takes the menu's text colour).
+        "Resave" => ("", "<path d=\"M20 11a8 8 0 0 0-14.3-4.9L4 8\"/><path d=\"M4 3v5h5\"/><path d=\"M4 13a8 8 0 0 0 14.3 4.9L20 16\"/><path d=\"M20 21v-5h-5\"/>"),
+        // Resave Voucher: a page with circling arrows.
+        "ResaveVoucher" => ("admin", "<path d=\"M14 2H6v20h12V6z\"/><path d=\"M14 2v4h4\"/><path d=\"M15 12a3 3 0 0 0-5.4-1.8L9 11\"/><path d=\"M9 9v2h2\"/><path d=\"M9 15a3 3 0 0 0 5.4 1.8L15 16\"/><path d=\"M15 18v-2h-2\"/>"),
+        // Reports: a bar chart (in the header it takes the menu's text colour).
+        "Reports" => ("", "<path d=\"M3 21h18\"/><path d=\"M6 17v-5M11 17V7M16 17v-8M21 17V4\" stroke-width=\"2.4\"/>"),
+        // Accounting: a calculator. Inventory: a box (both take the menu's text colour in the header).
+        "Accounting" => ("", "<path d=\"M5 2h14v20H5z\"/><path d=\"M8 5h8v4H8z\"/><path d=\"M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01\" stroke-width=\"2.4\"/>"),
+        "Inventory" => ("", "<path d=\"m12 2 9 5v10l-9 5-9-5V7z\"/><path d=\"m3 7 9 5 9-5\"/><path d=\"M12 12v10\"/>"),
+
+        // ---- masters
+        // Account: a ledger book.
+        "AccountMaster" => ("master", "<path d=\"M5 4a2 2 0 0 1 2-2h12v17H7a2 2 0 0 0-2 2z\"/><path d=\"M5 21a2 2 0 0 1 2-2h12v3H7a2 2 0 0 1-2-1\"/><path d=\"M9 7h6M9 11h6\"/>"),
+        // Product: a box.
+        "ProductMaster" => ("master", "<path d=\"M3 7.5 12 3l9 4.5-9 4.5z\"/><path d=\"M3 7.5v9L12 21l9-4.5v-9\"/><path d=\"M12 12v9\"/>"),
+        // Area: a map pin.
+        "Area" => ("master", "<path d=\"M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z\"/><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"/>"),
+        // Bank: a bank building.
+        "BankMaster" => ("master", "<path d=\"M3 9.5 12 4l9 5.5\"/><path d=\"M5 10v8M9.5 10v8M14.5 10v8M19 10v8\"/><path d=\"M3 21h18\"/>"),
+        // Supply chain settings: linked documents (one into the next).
+        "SupplyChainSettings" => ("admin", "<path d=\"M3 6h7v5H3zM14 13h7v5h-7z\"/><path d=\"M10 8.5h3.5a1.5 1.5 0 0 1 1.5 1.5v3\"/><path d=\"m13 11 2 2 2-2\"/>"),
+        // Barcode settings: a barcode.
+        "BarcodeSettings" => ("admin", "<path d=\"M4 5v14M7 5v14M10.5 5v14M13 5v14M17 5v14M20 5v14\"/><path d=\"M8.5 5v14M15 5v14\" stroke-width=\"2.4\"/>"),
+        // City: buildings.
+        "City" => ("master", "<path d=\"M3 21h18\"/><path d=\"M5 21V11h5v10\"/><path d=\"M10 21V4h9v17\"/><path d=\"M13.5 8h2M13.5 12h2M13.5 16h2\"/>"),
+        // Cost center: a pie chart.
+        "CostCenter" => ("master", "<path d=\"M12 3a9 9 0 1 0 9 9h-9z\"/><path d=\"M15 2.5a9 9 0 0 1 6.5 6.5H15z\"/>"),
+        // Currency: a coin.
+        "Currency" => ("master", "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M15 9h-4a1.5 1.5 0 0 0 0 3h2a1.5 1.5 0 0 1 0 3H9\"/><path d=\"M12 7v2M12 15v2\"/>"),
+        // Payment terms: a calendar.
+        "PaymentTerms" => ("master", "<path d=\"M4 5h16v16H4z\"/><path d=\"M4 10h16\"/><path d=\"M8 3v4M16 3v4\"/><path d=\"M8 14h2M14 14h2M8 17.5h2\"/>"),
+        // Sales man: a person.
+        "Salesman" => ("master", "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/>"),
+        // Ship to: a delivery truck.
+        "ShipTo" => ("master", "<path d=\"M2 6h11v10H2z\"/><path d=\"M13 9h4l3.5 3.5V16H13\"/><circle cx=\"6.5\" cy=\"18\" r=\"1.8\"/><circle cx=\"16.5\" cy=\"18\" r=\"1.8\"/>"),
+        // Tax: a percent sign.
+        "Tax" => ("master", "<path d=\"M19 5 5 19\"/><circle cx=\"7\" cy=\"7\" r=\"2.2\"/><circle cx=\"17\" cy=\"17\" r=\"2.2\"/>"),
+        // Units: a ruler.
+        "Units" => ("master", "<path d=\"M3 16.5 16.5 3 21 7.5 7.5 21z\"/><path d=\"M7 12.5l2 2M10 9.5l2 2M13 6.5l2 2\"/>"),
+        // Reminder: a bell.
+        "Reminder" => ("master", "<path d=\"M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/><path d=\"M12 3v2\"/>"),
+        // Warehouse: a store building with a shutter.
+        "Warehouse" => ("master", "<path d=\"M3 21V9l9-5 9 5v12\"/><path d=\"M7 21v-8h10v8\"/><path d=\"M7 16.5h10\"/>"),
+
+        // Transaction Settings (Admin menu): sliders.
+        "TransactionSettings" => ("admin", "<path d=\"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0\"/><circle cx=\"16\" cy=\"6\" r=\"2\"/><circle cx=\"10\" cy=\"12\" r=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\"/>"),
+        // FinancialYear Setting (Admin menu): a calendar with a number sign.
+        "FinancialYearSetting" => ("admin", "<path d=\"M4 5h16v16H4z\"/><path d=\"M4 10h16\"/><path d=\"M8 3v4M16 3v4\"/><path d=\"M10 13l-1 6M14 13l-1 6M8.5 15h6.5M8 17.5h6.5\"/>"),
+        // License (Admin menu): a key.
+        "License" => ("admin","<circle cx=\"8\" cy=\"15\" r=\"4.5\"/><path d=\"m11.3 11.7 9.2-9.2\"/><path d=\"m17 6 3 3M14.5 8.5l2 2\"/>"),
+
+        // ---- admin
+        // Users: two people.
+        "Users" => ("admin", "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20a6.5 6.5 0 0 1 13 0\"/><path d=\"M16 4.6a3.5 3.5 0 0 1 0 6.8\"/><path d=\"M18 14a6.5 6.5 0 0 1 3.5 6\"/>"),
+        // Transaction Import: a spreadsheet with an arrow coming into it.
+        "TransactionImport" => ("admin", "<path d=\"M9 3h11v18H9\"/><path d=\"M9 9h11M9 15h11M14.5 3v18\"/><path d=\"M2 12h8\"/><path d=\"m7 9 3 3-3 3\"/>"),
+        // Master imports: a spreadsheet with an arrow coming in from the top.
+        "MasterImport" => ("admin", "<path d=\"M4 9h16v12H4z\"/><path d=\"M4 15h16M10 9v12\"/><path d=\"M12 2v5\"/><path d=\"m9.5 4.5 2.5 2.5 2.5-2.5\"/>"),
+        // Inventory Settings: stacked boxes.
+        "InventorySettings" => ("admin", "<path d=\"M3 12h8v9H3zM13 12h8v9h-8zM8 3h8v9H8z\"/>"),
+        // WhatsApp: a speech bubble with a phone handset.
+        "WhatsApp" => ("admin", "<path d=\"M4 20l1.4-4.2A8 8 0 1 1 8.2 18.6z\"/><path d=\"M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1a3.5 3.5 0 0 1-2-2l1-1-1-2z\"/>"),
+        // Email Print Settings: an envelope.
+        "EmailPrintSettings" => ("admin", "<path d=\"M3 6h18v12H3z\"/><path d=\"m3 7 9 6 9-6\"/>"),
+        // Print settings: a printer.
+        "PrintSettingsManual" or "PrintSettings" => ("admin", "<path d=\"M7 9V3h10v6\"/><path d=\"M5 9h14a2 2 0 0 1 2 2v6h-4\"/><path d=\"M7 17H3v-6a2 2 0 0 1 2-2\"/><path d=\"M7 14h10v7H7z\"/>"),
+        // Roles: a shield with a tick.
+        // ---- Stock reports: a ledger (book with rows), a summary (stacked bars), reconciliation (two boxes with a check).
+        "StockLedger" => ("stock", "<path d=\"M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z\"/><path d=\"M5 19a2 2 0 0 1 2-2h12\"/><path d=\"M9 7h6M9 11h6\"/>"),
+        "StockSummary" => ("stock", "<path d=\"M3 21h18\"/><path d=\"M5 21V12h4v9M10 21V7h4v14M15 21v-6h4v6\"/>"),
+        "StockReconciliation" => ("stock", "<path d=\"M3 10h8v10H3zM13 4h8v10h-8z\"/><path d=\"m5.5 15 1.8 1.8L10 14\"/>"),
+        // ---- Company menu: a building; new (plus), edit (pencil), financial year (calendar), backup (a database), restore
+        // (the database with a back arrow).
+        "Company" => ("", "<path d=\"M4 21V4h11v17\"/><path d=\"M15 9h5v12\"/><path d=\"M3 21h18\"/><path d=\"M7.5 8h4M7.5 12h4M7.5 16h4\"/>"),
+        "NewCompany" => ("admin", "<path d=\"M4 21V4h11v7\"/><path d=\"M3 21h10\"/><path d=\"M7.5 8h4M7.5 12h3\"/><path d=\"M18 14v7M14.5 17.5h7\"/>"),
+        "Restore" => ("admin", "<ellipse cx=\"12\" cy=\"5\" rx=\"8\" ry=\"3\"/><path d=\"M4 5v6c0 1.7 3.6 3 8 3\"/><path d=\"M20 5v4\"/><path d=\"M4 11v8c0 1.7 3.6 3 8 3\"/><path d=\"m17 13-3 3 3 3\"/><path d=\"M14 16h4a3 3 0 0 1 0 6h-1\"/>"),
+        "EditCompany" => ("admin", "<path d=\"M4 21V4h11v6\"/><path d=\"M3 21h9\"/><path d=\"M7.5 8h4M7.5 12h3\"/><path d=\"m14 20 1-4 6-6 3 3-6 6z\"/>"),
+        "FinancialMaster" => ("admin", "<path d=\"M4 5h16v16H4z\"/><path d=\"M4 10h16\"/><path d=\"M8 3v4M16 3v4\"/><path d=\"M8 14h3M13 14h3M8 17.5h3\"/>"),
+        "Backup" => ("admin", "<ellipse cx=\"12\" cy=\"5\" rx=\"8\" ry=\"3\"/><path d=\"M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5\"/><path d=\"M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3\"/>"),
+        // ---- GST menu: a percent on a receipt; configuration (sliders), offline filing (a sheet with an arrow out).
+        "Gst" => ("", "<path d=\"M6 2h12v20l-3-2-3 2-3-2-3 2z\"/><path d=\"m9 15 6-6\"/><circle cx=\"9.5\" cy=\"9.5\" r=\"1\"/><circle cx=\"14.5\" cy=\"14.5\" r=\"1\"/>"),
+        "GstConfiguration" => ("admin", "<path d=\"M6 2h12v20l-3-2-3 2-3-2-3 2z\"/><path d=\"M9 8h6M9 12h6M9 16h3\"/>"),
+        "GstOffline" => ("admin", "<path d=\"M4 3h11l4 4v14H4z\"/><path d=\"M4 9h15M4 15h15M10 9v12\"/><path d=\"M15 3v4h4\"/>"),
+        "Role" => ("admin","<path d=\"M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z\"/><path d=\"m8.8 12 2.2 2.2 4.2-4.4\"/>"),
+
+        _ => ("", "<path d=\"M6 2h9l4 4v16H6z\"/><path d=\"M15 2v4h4\"/>")
+    };
+    var small = ViewData["IconSize"] as string == "sm";
+}
+<span class="voucher-icon @(module.Length > 0 ? "voucher-icon-" + module : "") @(small ? "voucher-icon-sm" : "")" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">@Html.Raw(paths)</svg></span>

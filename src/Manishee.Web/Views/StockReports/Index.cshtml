@@ -1,0 +1,204 @@
+@model Manishee.Web.Controllers.StockReportViewModel
+@using Manishee.Domain.Reports
+@{
+    // frm_stockledger_report: Product (or group), Warehouse (warehouse-wise stock only), the period; Submit. The ledger lists
+    // each product's heading, opening balance, vouchers and sub total; the summary one row per product.
+    var report = Model.Report;
+    var r = report?.Result;
+    var kind = Model.Kind.ToString();
+    var options = Model.Options;
+    var rangeParam = Context.Request.Query["range"].ToString();
+    var range = Manishee.Web.Infrastructure.ReportPeriods.IsKnown(rangeParam) ? rangeParam : "range";
+    var query = new Dictionary<string, string?>
+    {
+        ["product"] = Model.ProductId.ToString(), ["warehouse"] = Model.WarehouseId.ToString(),
+        ["from"] = Model.From.ToString("yyyy-MM-dd"), ["to"] = Model.To.ToString("yyyy-MM-dd"), ["range"] = range
+    };
+    string Url_(string path, IDictionary<string, string?> q) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Content(path), q);
+    string ExportUrl(string format) => Url_($"~/Reports/Stock/{kind}/Export", new Dictionary<string, string?>(query) { ["format"] = format });
+    string PageUrl(int p) => Url_($"~/Reports/Stock/{kind}", new Dictionary<string, string?>(query) { ["page"] = p.ToString(), ["size"] = Model.PageSize.ToString() });
+    var skip = (Model.Page - 1) * Model.PageSize;
+    var here = Context.Request.Path + Context.Request.QueryString;
+    var productName = options.Products.FirstOrDefault(p => p.Id == Model.ProductId)?.Name;
+    var warehouseName = options.Warehouses.FirstOrDefault(w => w.Id == Model.WarehouseId)?.Name;
+    // Ledger: double-click a voucher row opens the voucher (dgv_repsetting_CellDoubleClick), when the web has its type.
+    (string Url, string Hint)? Drill(int index)
+    {
+        if (report is null || index >= report.RowVouchers.Count)
+            return null;
+        var (vindex, hid) = report.RowVouchers[index];
+        var type = Manishee.Domain.Vouchers.VoucherTypes.All.FirstOrDefault(t => t.Index == vindex);
+        if (type is null || hid <= 0 || !CurrentUser.HasRight(type.RightsItem, "view"))
+            return null;
+        var edit = CurrentUser.HasRight(type.RightsItem, "edit");
+        return (Url.Action(edit ? "Edit" : "Details", type.Controller, new { id = hid, returnUrl = here })!,
+            edit ? "Double-click to open the voucher entry" : "Double-click to open the voucher");
+    }
+}
+
+<div class="d-none d-print-flex justify-content-between align-items-baseline border-bottom mb-2 pb-1">
+    <span class="fw-bold fs-5">@(User.FindFirst(Manishee.Web.Infrastructure.ManisheeClaims.CompanyName)?.Value)</span>
+    <span class="small text-muted">Printed by @User.Identity?.Name on <span id="printed-at">@DateTime.Now.ToString("dd-MM-yyyy hh:mm tt", System.Globalization.CultureInfo.InvariantCulture)</span></span>
+</div>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <div>
+        <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@(Model.Kind == StockReportKind.Ledger ? "StockLedger" : "StockSummary")" />@StockReports.Title(Model.Kind)</h1>
+        @if (report is not null)
+        {
+            <div class="text-muted small">
+                Selected Product is: @productName@(warehouseName is not null ? $" · Selected Warehouse is: {warehouseName}" : "")
+                · @Model.From.ToString("dd-MM-yyyy") to @Model.To.ToString("dd-MM-yyyy") · @Model.RowCount row(s)
+            </div>
+        }
+    </div>
+    <div class="d-flex gap-2 d-print-none">
+        <button type="button" id="toggle-filters" class="btn btn-sm btn-outline-secondary btn-icon" data-bs-toggle="collapse" data-bs-target="#report-filters"
+                aria-expanded="true" aria-controls="report-filters" title="Hide filters" aria-label="Hide filters">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Filter)</button>
+        @if (report is not null)
+        {
+            <div class="dropdown">
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-icon dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                        title="Export" aria-label="Export">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Export)</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="@ExportUrl("xlsx")" data-download>Excel (.xlsx)</a></li>
+                    <li><a class="dropdown-item" href="@ExportUrl("pdf")" data-download>PDF</a></li>
+                    <li><a class="dropdown-item" href="@ExportUrl("csv")" data-download>CSV</a></li>
+                </ul>
+            </div>
+        }
+        <button type="button" class="btn btn-sm btn-outline-secondary btn-icon" onclick="window.print()" title="Print" aria-label="Print">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Print)</button>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-secondary btn-with-icon" title="Close the report">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Cancel)Close</a>
+    </div>
+</div>
+
+<div id="report-filters" class="collapse show d-print-none">
+<script>try { if (localStorage.getItem("manishee.reportFilters") === "hidden") { document.getElementById("report-filters").classList.remove("show"); document.body.classList.add("report-filters-hidden"); } } catch { }</script>
+<form method="get" action="@Url.Content($"~/Reports/Stock/{kind}")" class="report-filters border rounded p-2 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-6 col-lg-3">
+            <label for="filter-product" class="form-label small mb-1">Product</label>
+            <select id="filter-product" name="product" class="form-select form-select-sm" data-searchable>
+                <option value="0">(select)</option>
+                @foreach (var o in options.Products)
+                {
+                    <option value="@o.Id" selected="@(o.Id == Model.ProductId)">@(o.IsGroup ? o.Name + " (group)" : o.Name)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-6 col-lg-2">
+            <label for="filter-warehouse" class="form-label small mb-1">Warehouse</label>
+            <select id="filter-warehouse" name="warehouse" class="form-select form-select-sm" data-searchable disabled="@(!options.WarehouseWise)"
+                    title="@(options.WarehouseWise ? null : "Stock is not kept warehouse-wise (Inventory Settings)")">
+                <option value="0">(select)</option>
+                @foreach (var o in options.Warehouses)
+                {
+                    <option value="@o.Id" selected="@(o.Id == Model.WarehouseId)">@(o.IsGroup ? o.Name + " (group)" : o.Name)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-6 col-lg-2">
+            <label for="filter-range" class="form-label small mb-1">Period</label>
+            <select id="filter-range" name="range" class="form-select form-select-sm" data-year-start="@Model.YearStart.ToString("yyyy-MM-dd")">
+                @foreach (var (key, label) in Manishee.Web.Infrastructure.ReportPeriods.Ranges)
+                {
+                    <option value="@key" selected="@(key == range)">@label</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-lg-2">
+            <label for="filter-from" class="form-label small mb-1">From</label>
+            <input id="filter-from" name="from" type="date" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-lg-2">
+            <label for="filter-to" class="form-label small mb-1">To</label>
+            <input id="filter-to" name="to" type="date" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-6 col-lg-1">
+            <input type="hidden" name="size" value="@Model.PageSize" />
+            <button type="submit" class="btn btn-sm btn-primary w-100">Submit</button>
+        </div>
+    </div>
+</form>
+</div>
+
+@section Scripts {
+    <script src="~/js/report-page.js" asp-append-version="true"></script>
+}
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-warning" role="alert">@Model.Error</div>
+}
+else if (r is null)
+{
+    <div class="alert alert-info" role="status">Select the product and click Submit.</div>
+}
+else if (r.Rows.Count == 0)
+{
+    <div class="alert alert-info" role="status">No stock movements for @productName in the selected period.</div>
+}
+else
+{
+    <div class="table-responsive report-table">
+        <table class="table table-sm table-bordered table-hover align-middle mb-0" id="report">
+            <thead class="table-light">
+                <tr>
+                    @for (var i = 0; i < r.Columns.Count; i++)
+                    {
+                        <th class="small @(r.IsNumeric(i) ? "text-end" : "")">@r.Columns[i].Label</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @for (var n = skip; n < Math.Min(skip + Model.PageSize, r.Rows.Count); n++)
+                {
+                    var row = r.Rows[n];
+                    var drill = Drill(n);
+                    <tr class="@(drill is null ? "" : "drill-row") @(row.Emphasis ? "table-light fw-semibold" : "")" data-href="@drill?.Url"
+                        tabindex="@(drill is null ? null : "0")" title="@drill?.Hint">
+                        @for (var i = 0; i < row.Cells.Count; i++)
+                        {
+                            var cell = row.Cells[i];
+                            <td class="@(r.IsNumeric(i) ? "text-end text-nowrap" : "")">@cell.Text</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-3 mt-2 d-print-none">
+        @if (Model.PageCount > 1)
+        {
+            <nav aria-label="Pages" class="d-flex flex-wrap align-items-center gap-2">
+                <span class="text-muted small">@(skip + 1)-@Math.Min(skip + Model.PageSize, r.Rows.Count) of @r.Rows.Count</span>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="@PageUrl(1)">First</a></li>
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.Page - 1)">Previous</a></li>
+                    <li class="page-item disabled"><span class="page-link">Page @Model.Page of @Model.PageCount</span></li>
+                    <li class="page-item @(Model.Page >= Model.PageCount ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.Page + 1)">Next</a></li>
+                    <li class="page-item @(Model.Page >= Model.PageCount ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.PageCount)">Last</a></li>
+                </ul>
+            </nav>
+        }
+        else
+        {
+            <span class="text-muted small">@r.Rows.Count row(s)</span>
+        }
+        @if (r.Rows.Count > Manishee.Services.Vouchers.VoucherViewService.PageSizes[0])
+        {
+            <form method="get" action="@Url.Content($"~/Reports/Stock/{kind}")" class="d-flex align-items-center gap-2 ms-auto">
+                @foreach (var (k, v) in query)
+                {
+                    <input type="hidden" name="@k" value="@v" />
+                }
+                <label for="page-size" class="small text-muted text-nowrap mb-0">Rows per page</label>
+                <select id="page-size" name="size" class="form-select form-select-sm w-auto" onchange="this.form.requestSubmit()">
+                    @foreach (var n in Manishee.Services.Vouchers.VoucherViewService.PageSizes)
+                    {
+                        <option value="@n" selected="@(n == Model.PageSize)">@n</option>
+                    }
+                </select>
+            </form>
+        }
+    </div>
+}

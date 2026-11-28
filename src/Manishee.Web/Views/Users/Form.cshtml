@@ -1,0 +1,148 @@
+@model Manishee.Web.Controllers.UserFormViewModel
+@{
+    var input = Model.Input;
+    var existing = Model.Existing;
+    var ro = !Model.CanSave;
+    ViewData["Compact"] = true;
+}
+
+<h1 class="h3 mb-3 title-with-icon"><partial name="_ScreenIcon" model="@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")" />@ViewData["Title"]</h1>
+@if (input.Id == 1)
+{
+    <p class="text-muted small">The Administrator always has every right; role and status do not apply.</p>
+}
+
+<form asp-action="@(Model.IsEdit ? "Edit" : "Create")" asp-route-id="@(Model.IsEdit ? input.Id : null)" method="post" enctype="multipart/form-data" autocomplete="off">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <fieldset disabled="@ro">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="Input_Name" class="form-label">Name *</label>
+                <input id="Input_Name" name="Input.Name" value="@input.Name" class="form-control" maxlength="70" required readonly="@Model.IsEdit" />
+                @if (Model.IsEdit) { <div class="form-text">The user name cannot be changed.</div> }
+                @Html.ValidationMessage("Input.Name", new { @class = "text-danger" })
+            </div>
+            <div class="col-md-6">
+                <label for="Input_RoleId" class="form-label">Role</label>
+                <select id="Input_RoleId" name="Input.RoleId" class="form-select" disabled="@(input.Id == 1)">
+                    <option value="0">(none)</option>
+                    @foreach (var r in Model.Roles)
+                    {
+                        <option value="@r.Id" selected="@(r.Id == input.RoleId)">@r.Name</option>
+                    }
+                </select>
+                @Html.ValidationMessage("Input.RoleId", new { @class = "text-danger" })
+            </div>
+
+            <div class="col-md-6">
+                <label for="Input_Password" class="form-label">Password @(Model.IsEdit ? "" : "*")</label>
+                <input id="Input_Password" name="Input.Password" type="password" class="form-control" maxlength="70" autocomplete="new-password" />
+                @if (Model.IsEdit) { <div class="form-text">Leave blank to keep the current password.</div> }
+                @Html.ValidationMessage("Input.Password", new { @class = "text-danger" })
+            </div>
+            <div class="col-md-6">
+                <label for="Input_ConfirmPassword" class="form-label">Confirm Password</label>
+                <input id="Input_ConfirmPassword" name="Input.ConfirmPassword" type="password" class="form-control" maxlength="70" autocomplete="new-password" />
+                @Html.ValidationMessage("Input.ConfirmPassword", new { @class = "text-danger" })
+            </div>
+
+            <div class="col-md-6">
+                <label for="Input_Email" class="form-label">Email</label>
+                <input id="Input_Email" name="Input.Email" type="email" value="@input.Email" class="form-control" maxlength="150" />
+                @Html.ValidationMessage("Input.Email", new { @class = "text-danger" })
+            </div>
+            <div class="col-md-6">
+                <label for="Input_EmailPassword" class="form-label">Email Password</label>
+                <input id="Input_EmailPassword" name="Input.EmailPassword" type="password" class="form-control" maxlength="70" autocomplete="new-password" />
+                <div class="form-text">
+                    Used to send mail from this user's address.
+                    @if (existing?.HasEmailPassword == true)
+                    {
+                        <span>A password is stored; leave blank to keep it.</span>
+                        <label class="ms-2"><input type="checkbox" name="Input.ClearEmailPassword" value="true" class="form-check-input" /> Remove</label>
+                    }
+                </div>
+            </div>
+
+            <div class="col-4 col-md-2">
+                <label for="Input_CountryCode" class="form-label">Country Code</label>
+                <input id="Input_CountryCode" name="Input.CountryCode" value="@input.CountryCode" class="form-control" maxlength="50" placeholder="+91" />
+            </div>
+            <div class="col-8 col-md-4">
+                <label for="Input_Mobile" class="form-label">Mobile</label>
+                <input id="Input_Mobile" name="Input.Mobile" value="@input.Mobile" class="form-control" maxlength="10" inputmode="numeric" />
+                @Html.ValidationMessage("Input.Mobile", new { @class = "text-danger" })
+            </div>
+            <div class="col-4 col-md-2">
+                <label for="Input_Extn" class="form-label">Extn</label>
+                <input id="Input_Extn" name="Input.Extn" value="@input.Extn" class="form-control" maxlength="50" />
+            </div>
+            <div class="col-8 col-md-4">
+                <label for="Input_Phone" class="form-label">Phone</label>
+                <input id="Input_Phone" name="Input.Phone" value="@input.Phone" class="form-control" maxlength="70" />
+                @Html.ValidationMessage("Input.Phone", new { @class = "text-danger" })
+            </div>
+
+            <div class="col-md-6">
+                <label for="Input_CostCenterId" class="form-label">Cost Center</label>
+                <select id="Input_CostCenterId" name="Input.CostCenterId" class="form-select">
+                    <option value="0">(none)</option>
+                    @foreach (var c in Model.CostCenters)
+                    {
+                        <option value="@c.Id" selected="@(c.Id == input.CostCenterId)">@c.Name</option>
+                    }
+                </select>
+                @Html.ValidationMessage("Input.CostCenterId", new { @class = "text-danger" })
+            </div>
+            <div class="col-md-6">
+                <label for="Input_WarehouseId" class="form-label">Warehouse</label>
+                <select id="Input_WarehouseId" name="Input.WarehouseId" class="form-select">
+                    <option value="0">(none)</option>
+                    @foreach (var w in Model.Warehouses)
+                    {
+                        <option value="@w.Id" selected="@(w.Id == input.WarehouseId)">@w.Name</option>
+                    }
+                </select>
+                @Html.ValidationMessage("Input.WarehouseId", new { @class = "text-danger" })
+            </div>
+
+            <div class="col-12">
+                <div class="form-check form-check-inline">
+                    <input id="Input_Active" name="Input.Active" type="checkbox" value="true" class="form-check-input" checked="@input.Active" disabled="@(input.Id == 1)" />
+                    <input type="hidden" name="Input.Active" value="false" />
+                    <label for="Input_Active" class="form-check-label">Active (unticked = blocked from signing in)</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input id="Input_ShowDashboard" name="Input.ShowDashboard" type="checkbox" value="true" class="form-check-input" checked="@input.ShowDashboard" />
+                    <input type="hidden" name="Input.ShowDashboard" value="false" />
+                    <label for="Input_ShowDashboard" class="form-check-label">Show dashboard</label>
+                </div>
+                @Html.ValidationMessage("Input.Active", new { @class = "text-danger d-block" })
+            </div>
+
+            @foreach (var (field, label, has) in new[] { ("Photo", "Photo", existing?.HasPhoto == true), ("Signature", "Signature", existing?.HasSignature == true) })
+            {
+                <div class="col-md-6">
+                    <label for="@field" class="form-label">@label</label>
+                    @if (has)
+                    {
+                        <div class="mb-2">
+                            <img src="@Url.Action("Image", new { id = input.Id, kind = field.ToLowerInvariant() })" alt="@label of @input.Name" class="img-thumbnail" style="max-height:120px" />
+                            <label class="ms-2"><input type="checkbox" name="Remove@(field)" value="true" class="form-check-input" /> Remove</label>
+                        </div>
+                    }
+                    <input id="@field" name="@field" type="file" accept="image/jpeg,image/png,image/gif,image/bmp" class="form-control" />
+                    @Html.ValidationMessage("Input." + field, new { @class = "text-danger" })
+                </div>
+            }
+        </div>
+    </fieldset>
+
+    <div class="mt-4">
+        @if (Model.CanSave)
+        {
+            <button type="submit" class="btn btn-primary">@(Model.IsEdit ? "Update" : "Save")</button>
+        }
+        <a asp-action="Index" class="btn btn-link">Cancel</a>
+    </div>
+</form>

@@ -1,0 +1,167 @@
+@model Manishee.Web.Controllers.ResaveVoucherViewModel
+@using Manishee.Domain.Vouchers
+@{
+    // frm_choose_voucher (Voucher Type, Save, Close), then frm_salinv in resave mode: the voucher to start from, Re&save.
+    var chosen = Model.Types.FirstOrDefault(t => t.Type.Index == Model.VoucherType);
+    var ids = Model.Vouchers.Select(v => v.Id).ToList();
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("ResaveVoucher")" />Resave Voucher</h1>
+    <div class="d-flex gap-2">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<form method="get" asp-action="Index" class="row g-3 align-items-end mb-3 compact-form" id="rv-choose">
+    <div class="col-md-4 col-lg-3">
+        <label for="rv-type" class="form-label">Voucher Type</label>
+        <select id="rv-type" name="type" class="form-select" onchange="this.form.submit()">
+            <option value="0">-- Select --</option>
+            @foreach (var t in Model.Types)
+            {
+                <option value="@t.Type.Index" selected="@(t.Type.Index == Model.VoucherType)">@t.Caption</option>
+            }
+        </select>
+    </div>
+    <noscript><div class="col-auto"><button type="submit" class="btn btn-outline-primary">Load</button></div></noscript>
+</form>
+
+@if (Model.Types.Count == 0)
+{
+    <p class="text-muted">You have no voucher type you may edit, so there is nothing to resave.</p>
+}
+else if (chosen.Type is null)
+{
+    <p class="text-muted">Choose the voucher type to resave.</p>
+}
+else if (Model.Vouchers.Count == 0)
+{
+    <p class="text-muted">There are no @chosen.Caption vouchers in this financial year.</p>
+}
+else
+{
+    <form id="rv-run" asp-action="Run" method="post" class="row g-3 align-items-end mb-3 compact-form">
+        <input type="hidden" name="type" value="@chosen.Type.Index" />
+        <div class="col-md-4 col-lg-3">
+            <label for="rv-from" class="form-label">Start from @chosen.Type.NumberLabel</label>
+            <select id="rv-from" class="form-select">
+                @foreach (var v in Model.Vouchers)
+                {
+                    <option value="@v.Id">@v.Number · @v.Date.ToString("dd-MM-yyyy")@(v.Status == VoucherStatus.Suspended ? " (Suspended)" : "")</option>
+                }
+            </select>
+        </div>
+        <div class="col-auto d-flex gap-2">
+            <button type="submit" id="rv-start" class="btn btn-primary">Resave</button>
+            <button type="button" id="rv-stop" class="btn btn-outline-danger" hidden>Stop</button>
+        </div>
+        <div class="col-12">
+            <p class="text-muted small mb-0">
+                Saves the chosen voucher again, then every @chosen.Caption after it in this financial year, as the desktop's Resave does:
+                values, postings and stock are written again. The stock check is skipped and suspended vouchers stay suspended.
+            </p>
+        </div>
+    </form>
+
+    <div id="rv-progress" class="mb-3" hidden>
+        <div class="progress mb-1" role="progressbar" aria-label="Resave progress" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar" id="rv-bar" style="width: 0%"></div>
+        </div>
+        <div id="rv-status" class="small" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="table-responsive" id="rv-results-wrap" hidden>
+        <table class="table table-sm table-hover align-middle">
+            <thead><tr><th>@chosen.Type.NumberLabel</th><th>Date</th><th>Result</th></tr></thead>
+            <tbody id="rv-results"></tbody>
+        </table>
+    </div>
+}
+
+@section Scripts {
+    @if (chosen.Type is not null && Model.Vouchers.Count > 0)
+    {
+        <script>
+        (() => {
+            // The year's vouchers in register order; Resave goes from the chosen one to the last (btn_next, Re&save).
+            const vouchers = @Json.Serialize(Model.Vouchers.Select(v => new { id = v.Id, number = v.Number, date = v.Date.ToString("dd-MM-yyyy") }));
+            const batchSize = @Manishee.Web.Controllers.ResaveVoucherController.BatchSize;
+            const editUrl = @Json.Serialize(Url.Action("Edit", chosen.Type.Controller));
+            const form = document.getElementById('rv-run');
+            const start = document.getElementById('rv-start');
+            const stop = document.getElementById('rv-stop');
+            const from = document.getElementById('rv-from');
+            const type = document.getElementById('rv-type');
+            const bar = document.getElementById('rv-bar');
+            const status = document.getElementById('rv-status');
+            const results = document.getElementById('rv-results');
+            let stopping = false;
+
+            const row = (v, ok, text) => {
+                const tr = document.createElement('tr');
+                const num = document.createElement('td');
+                const link = document.createElement('a');
+                link.href = editUrl + '/' + v.id;
+                link.textContent = v.number;
+                num.appendChild(link);
+                const date = document.createElement('td');
+                date.textContent = v.date;
+                const res = document.createElement('td');
+                res.className = ok ? 'text-success' : 'text-danger';
+                res.textContent = text;
+                tr.append(num, date, res);
+                results.appendChild(tr);
+            };
+
+            stop.addEventListener('click', () => { stopping = true; stop.disabled = true; });
+
+            form.addEventListener('submit', async e => {
+                e.preventDefault();
+                const first = vouchers.findIndex(v => String(v.id) === from.value);
+                const list = vouchers.slice(Math.max(first, 0));
+                stopping = false;
+                start.disabled = from.disabled = type.disabled = true;
+                stop.hidden = false; stop.disabled = false;
+                results.replaceChildren();
+                document.getElementById('rv-progress').hidden = false;
+                document.getElementById('rv-results-wrap').hidden = false;
+                let done = 0, failed = 0;
+                const show = () => {
+                    const pct = Math.round(done * 100 / list.length);
+                    bar.style.width = pct + '%';
+                    bar.parentElement.setAttribute('aria-valuenow', pct);
+                    status.textContent = `${done} of ${list.length} resaved` + (failed ? `, ${failed} failed` : '');
+                };
+                show();
+                try {
+                    for (let i = 0; i < list.length && !stopping; i += batchSize) {
+                        const batch = list.slice(i, i + batchSize);
+                        const data = new FormData(form);
+                        batch.forEach(v => data.append('ids', v.id));
+                        const response = await fetch(form.action, { method: 'POST', body: data, headers: { 'Accept': 'application/json' } });
+                        if (!response.ok)
+                            throw new Error(response.status === 403 ? 'You do not have the rights to resave these vouchers.' : `The server answered ${response.status}.`);
+                        const answer = await response.json();
+                        answer.forEach((r, k) => {
+                            const v = batch[k];
+                            if (!r.ok) failed++;
+                            row(v, r.ok, r.ok ? 'Resaved' : r.message);
+                        });
+                        done += batch.length;
+                        show();
+                    }
+                    status.textContent += stopping ? ' — stopped.' : failed ? ' — finished; check the failed vouchers.' : ' — Resaved Successfully.';
+                    status.className = 'small ' + (failed || stopping ? 'text-warning-emphasis' : 'text-success');
+                } catch (err) {
+                    status.textContent += ' — ' + err.message;
+                    status.className = 'small text-danger';
+                } finally {
+                    start.disabled = from.disabled = type.disabled = false;
+                    stop.hidden = true;
+                }
+            });
+        })();
+        </script>
+    }
+}

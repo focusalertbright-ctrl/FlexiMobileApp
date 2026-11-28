@@ -1,0 +1,363 @@
+@inject Manishee.Data.Vouchers.IVoucherRepository FinancialYears
+@inject Manishee.Web.Infrastructure.IMenuAccessProvider MenuAccessProvider
+@using Manishee.Domain.Vouchers
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Manishee</title>
+    <link rel="icon" href="~/favicon.ico" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Manishee.Web.styles.css" asp-append-version="true" />
+</head>
+@* compact-page: the page asks for the one-size-smaller text (site.css), as the masters, vouchers and reports have. *@
+<body class="@(ViewData["FullScreen"] is true ? "full-screen-page" : null) @(ViewData["Compact"] is true ? "compact-page" : null)">
+    @{
+        // A master form opened from a transaction screen's label: the form alone, no menus.
+        var popup = Manishee.Web.Infrastructure.MasterPopup.IsPopup(Context.Request);
+        // A screen that fills the window below the menu bar, with no footer and no page scroll (point of sale).
+        var fullScreen = ViewData["FullScreen"] is true;
+        // The voucher type's small icon before a menu item.
+        Task<Microsoft.AspNetCore.Html.IHtmlContent> MenuIcon(string controller) =>
+            Html.PartialAsync("_ScreenIcon", controller, new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["IconSize"] = "sm" });
+    }
+    @if (!popup)
+    {
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-dark manishee-header @(fullScreen ? "" : "mb-3")" data-bs-theme="dark">
+            <div class="container-fluid">
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index"><img src="~/images/manishee-shield.png" alt="" class="manishee-brand-icon" />Manishee</a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a asp-area="" asp-controller="Home" asp-action="Index" class="manishee-logo me-3" title="@User.FindFirst(ManisheeClaims.CompanyName)?.Value">
+                        <img src="@Url.Action("Logo", "Home", new { area = "", c = User.FindFirst(ManisheeClaims.Company)?.Value })"
+                             alt="@User.FindFirst(ManisheeClaims.CompanyName)?.Value logo" onerror="this.parentElement.remove()" />
+                    </a>
+                }
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-sm-inline-flex flex-wrap justify-content-between">
+                    <ul class="navbar-nav flex-grow-1">
+                        @* No menus while the sign-in only completes a new company's setup (CompanySetupFilter). *@
+                        @if (User.Identity?.IsAuthenticated == true && !CompanySetupFilter.InSetup(User))
+                        {
+                            // Form1_Load: licensed items only, voucher captions from Transaction Settings, "<item>,view" for
+                            // everyone but the administrator; a menu shows only when one of its items does (MenuAccess).
+                            var menu = await MenuAccessProvider.GetAsync();
+                            // Company (the desktop's first menu): New Company, Edit Company, Financial Master, Backup, Restore.
+                            // Delete Company is left to the desktop app (it drops a database). Here it is a submenu of Admin, after Resave.
+                            (string Item, string Controller)[] companyItems = [("New Company", "NewCompany"), ("Edit Company", "EditCompany"),
+                                ("Financial Master", "FinancialMaster"), ("Backup", "Backup"), ("Restore", "Restore")];
+                            var companyMenu = companyItems.Where(m => menu.Shows(m.Item)).ToList();
+                            // (rights item, controller, caption) in the desktop's menu order.
+                            (string Item, string Controller, string Caption)[] masterItems =
+                            [
+                                ("Account Master", "AccountMaster", "Chart of Accounts"), ("Shipto Master", "ShipTo", "Ship To Master"),
+                                ("Product Master", "ProductMaster", "Product Master"), ("Costcenter Master", "CostCenter", "Cost Center Master"),
+                                ("Warehouse Master", "Warehouse", "Warehouse Master"), ("Payment Terms", "PaymentTerms", "Payment Terms"),
+                                ("City Master", "City", "City Master"), ("Tax Master", "Tax", "Tax Master"), ("Unit Master", "Units", "Units Master"),
+                                ("Currency Master", "Currency", "Currency Master"), ("Area Master", "Area", "Area Master"),
+                                ("Sales Man Master", "Salesman", "Sales Man Master"), ("Bank Master", "BankMaster", "Bank Master"),
+                                ("Reminder", "Reminder", "Reminder")
+                            ];
+                            var masters = masterItems.Where(m => menu.Shows(m.Item)).ToList();
+                            if (masters.Count > 0)
+                            {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">@await MenuIcon("Masters")Masters</a>
+                                    <ul class="dropdown-menu">
+                                        @foreach (var m in masters)
+                                        {
+                                            <li><a class="dropdown-item" asp-area="" asp-controller="@m.Controller" asp-action="Index">@await MenuIcon(m.Controller)@m.Caption</a></li>
+                                        }
+                                    </ul>
+                                </li>
+                            }
+                            // Accounting and Inventory, in place of the Purchase and Sales menus: each has a Purchase and a Sales submenu with
+                            // its vouchers and a Report submenu of those vouchers' reports. Accounting holds the vouchers that post to
+                            // accounts (bill, return, debit / credit note, point of sale), Inventory the rest (orders, GRN, delivery note,
+                            // estimation, quotation). Accounting's Report submenus end with the ageing reports (the desktop's Report menu
+                            // rights): Sales › Report › Receivables, Purchase › Report › Payables (bill-wise ageing, ageing summary).
+                            // (menu, icon, [(submenu, icon, voucher types, point of sale, ageing side)])
+                            var ageingMenus = Manishee.Web.Controllers.AgeingController.Menus
+                                .Where(m => menu.Shows(Manishee.Domain.Reports.AgeingReports.RightsItem(m.Side))).ToList();
+                            (string Menu, string Icon, (string Sub, string Icon, VoucherDefinition[] Types, bool Pos, Manishee.Domain.Reports.AgeingSide? Ageing)[] Subs)[] groupMenus =
+                            [
+                                ("Accounting", "Accounting", [
+                                    ("Purchase", "Purchase", [VoucherTypes.PurchaseBill, VoucherTypes.PurchaseReturn, VoucherTypes.DebitNote], false,
+                                        Manishee.Domain.Reports.AgeingSide.Payables),
+                                    ("Sales", "Sales", [VoucherTypes.SalesInvoice, VoucherTypes.SalesReturn, VoucherTypes.CreditNote], true,
+                                        Manishee.Domain.Reports.AgeingSide.Receivables),
+                                    // Accounting › Cash And Bank and Accounting › Other Vouchers: the desktop's Cash And Bank menu split in
+                                    // two, each with its own Report submenu.
+                                    ("Cash And Bank", "CashAndBank", [VoucherTypes.Receipt, VoucherTypes.Payment, VoucherTypes.PettyCash], false, null),
+                                    ("Other Vouchers", "Journal", [VoucherTypes.Journal, VoucherTypes.Contra, VoucherTypes.OpeningBalance], false, null)]),
+                                ("Inventory", "Inventory", [
+                                    ("Purchase", "Purchase", [VoucherTypes.PurchaseOrder, VoucherTypes.GoodReceivedNote], false, null),
+                                    ("Sales", "Sales", [VoucherTypes.SalesOrder, VoucherTypes.DeliveryNote, VoucherTypes.Estimation, VoucherTypes.SalesQuotation], false, null)])
+                            ];
+                            foreach (var gm in groupMenus)
+                            {
+                                var subs = gm.Subs.Select(s => (s.Sub, s.Icon, Types: s.Types.Where(t => menu.Shows(t.RightsItem)).ToList(),
+                                        Pos: s.Pos && menu.Shows("Pos"), Reports: s.Types.Where(menu.ShowsReport).ToList(),
+                                        Ageing: ageingMenus.Where(m => m.Side == s.Ageing).ToList()))
+                                    .Where(s => s.Types.Count > 0 || s.Pos || s.Reports.Count > 0 || s.Ageing.Count > 0).ToList();
+                                if (subs.Count == 0)
+                                    continue;
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">@await MenuIcon(gm.Icon)@gm.Menu</a>
+                                    <ul class="dropdown-menu">
+                                        @foreach (var s in subs)
+                                        {
+                                            <li class="dropdown-submenu">
+                                                <a class="dropdown-item dropdown-toggle submenu-toggle" href="#" role="button" aria-expanded="false" aria-haspopup="true">@await MenuIcon(s.Icon)<span class="submenu-label">@s.Sub</span></a>
+                                                <ul class="dropdown-menu submenu">
+                                                    @foreach (var t in s.Types)
+                                                    {
+                                                        <li><a class="dropdown-item" asp-area="" asp-controller="@t.Controller" asp-action="Index">@await MenuIcon(t.Controller)@menu.Caption(t)</a></li>
+                                                    }
+                                                    @if (s.Pos) { <li><a class="dropdown-item" asp-area="" asp-controller="Pos" asp-action="Index">@await MenuIcon("Pos")Point of Sale</a></li> }
+                                                    @if (s.Reports.Count > 0 || s.Ageing.Count > 0)
+                                                    {
+                                                        <li class="dropdown-submenu">
+                                                            <a class="dropdown-item dropdown-toggle submenu-toggle" href="#" role="button" aria-expanded="false" aria-haspopup="true">@await MenuIcon("Reports")<span class="submenu-label">Report</span></a>
+                                                            <ul class="dropdown-menu submenu">
+                                                                @foreach (var t in s.Reports)
+                                                                {
+                                                                    <li><a class="dropdown-item" href="@Url.Content($"~/Reports/{t.Controller}")">@await MenuIcon(t.Controller)@menu.ReportCaption(t)</a></li>
+                                                                }
+                                                                @foreach (var m in s.Ageing)
+                                                                {
+                                                                    var key = m.Side.ToString();
+                                                                    <li class="dropdown-submenu">
+                                                                        <a class="dropdown-item dropdown-toggle submenu-toggle" href="#" role="button" aria-expanded="false" aria-haspopup="true">@await MenuIcon(key)<span class="submenu-label">@key</span></a>
+                                                                        <ul class="dropdown-menu submenu">
+                                                                            @foreach (var v in m.Views)
+                                                                            {
+                                                                                <li><a class="dropdown-item" href="@Url.Content($"~/Reports/Ageing/{key}/{v}")">@await MenuIcon(key)@Manishee.Domain.Reports.AgeingReports.Title(m.Side, v)</a></li>
+                                                                            }
+                                                                        </ul>
+                                                                    </li>
+                                                                }
+                                                            </ul>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            </li>
+                                        }
+                                    </ul>
+                                </li>
+                            }
+                            // Stock: its vouchers, then a Report submenu of those vouchers' reports ("<X> Report,view"). Its Report also
+                            // lists Stock Ledger, Stock Summary and Stock Reconcilation after its voucher reports (the desktop's order).
+                            // (Cash And Bank is under Accounting.) (menu, icon, voucher types)
+                            var stockItems = Manishee.Web.Controllers.StockReportsController.MenuItems.Where(s => menu.Shows(s.RightsItem)).ToList();
+                            (string Menu, string Icon, VoucherDefinition[] Types)[] voucherMenus =
+                            [
+                                ("Stock", "Stock", [VoucherTypes.OpeningStock, VoucherTypes.StockExcess, VoucherTypes.StockShortage])
+                            ];
+                            foreach (var vm in voucherMenus)
+                            {
+                                var types = vm.Types.Where(t => menu.Shows(t.RightsItem)).ToList();
+                                var reports = vm.Types.Where(menu.ShowsReport).ToList();
+                                var extra = vm.Menu == "Stock" ? stockItems : [];
+                                if (types.Count == 0 && reports.Count == 0 && extra.Count == 0)
+                                    continue;
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">@await MenuIcon(vm.Icon)@vm.Menu</a>
+                                    <ul class="dropdown-menu">
+                                        @foreach (var t in types)
+                                        {
+                                            <li><a class="dropdown-item" asp-area="" asp-controller="@t.Controller" asp-action="Index">@await MenuIcon(t.Controller)@menu.Caption(t)</a></li>
+                                        }
+                                        @if (reports.Count > 0 || extra.Count > 0)
+                                        {
+                                            <li class="dropdown-submenu">
+                                                <a class="dropdown-item dropdown-toggle submenu-toggle" href="#" role="button" aria-expanded="false" aria-haspopup="true">@await MenuIcon("Reports")<span class="submenu-label">Report</span></a>
+                                                <ul class="dropdown-menu submenu">
+                                                    @foreach (var t in reports)
+                                                    {
+                                                        <li><a class="dropdown-item" href="@Url.Content($"~/Reports/{t.Controller}")">@await MenuIcon(t.Controller)@menu.ReportCaption(t)</a></li>
+                                                    }
+                                                    @foreach (var s in extra)
+                                                    {
+                                                        <li><a class="dropdown-item" href="@Url.Content($"~/Reports/Stock/{s.Key}")">@await MenuIcon(s.Icon)@s.Caption</a></li>
+                                                    }
+                                                </ul>
+                                            </li>
+                                        }
+                                    </ul>
+                                </li>
+                            }
+                            // Admin, in the desktop's order (rights "<item>,view"). License is the desktop's own top menu, shown to
+                            // everyone; here it sits at the end of Admin, so Admin always shows. The desktop's Resave and GST top
+                            // menus are under Admin here too (their rights stay "Resave Voucher,view", "GST Configuration,view", ...).
+                            // (rights item, path, icon, caption); the master imports share one screen (/MasterImport/{kind}).
+                            (string Item, string Path, string Icon, string Caption)[] adminItems =
+                            [
+                                ("Users", "~/Users", "Users", "Users"), ("Transaction Settings", "~/TransactionSettings", "TransactionSettings", "Transaction Settings"),
+                                ("FinancialYear Setting", "~/FinancialYearSetting", "FinancialYearSetting", "FinancialYear Setting"),
+                                ("InventorySettings", "~/InventorySettings", "InventorySettings", "Inventory Settings"),
+                                ("Role", "~/Role", "Role", "Roles"),
+                                ("Print Settings", "~/PrintSettings", "PrintSettings", "Print Settings"),
+                                // Barcode Settings: under Admin with the other settings (its rights stay "Barcode Settings,...").
+                                ("Barcode Settings", "~/BarcodeSettings", "BarcodeSettings", "Barcode Settings"),
+                                .. Manishee.Domain.Masters.MasterImports.All.Select(m => (m.RightsItem, $"~/MasterImport/{m.Slug}", m.Icon, m.Title)),
+                                ("Print Settings Manual", "~/PrintSettingsManual", "PrintSettingsManual", "Print Settings Manual"),
+                                ("Transaction Import", "~/TransactionImport", "TransactionImport", "Transaction Import"),
+                                ("Supply Chain Settings", "~/SupplyChainSettings", "SupplyChainSettings", "Supply Chain Settings"),
+                                ("WhatsApp", "~/WhatsApp", "WhatsApp", "WhatsApp"),
+                                ("Email Print Settings", "~/EmailPrintSettings", "EmailPrintSettings", "Email Print Settings")
+                            ];
+                            var admin = adminItems.Where(a => menu.Shows(a.Item)).ToList();
+                            // Admin › GST › GST Configuration / GST Offline, and Admin › Resave › Resave Voucher (submenus, as in Reports).
+                            (string Menu, string Icon, (string Item, string Path, string Icon, string Caption)[] Items)[] adminSubmenus =
+                            [
+                                ("GST", "Gst", [("GST Configuration", "~/GstConfiguration", "GstConfiguration", "GST Configuration"),
+                                    ("GST Offline", "~/GstOffline", "GstOffline", "GST Offline")]),
+                                ("Resave", "Resave", [(Manishee.Web.Controllers.ResaveVoucherController.RightsItem, "~/ResaveVoucher", "ResaveVoucher", "Resave Voucher")])
+                            ];
+                            var submenus = adminSubmenus.Select(s => (s.Menu, s.Icon, Items: s.Items.Where(a => menu.Shows(a.Item)).ToList()))
+                                .Where(s => s.Items.Count > 0).ToList();
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">@await MenuIcon("Admin")Admin</a>
+                                <ul class="dropdown-menu">
+                                    @foreach (var a in admin)
+                                    {
+                                        <li><a class="dropdown-item" href="@Url.Content(a.Path)">@await MenuIcon(a.Icon)@a.Caption</a></li>
+                                    }
+                                    @foreach (var s in submenus)
+                                    {
+                                        <li class="dropdown-submenu">
+                                            <a class="dropdown-item dropdown-toggle submenu-toggle" href="#" role="button" aria-expanded="false" aria-haspopup="true">@await MenuIcon(s.Icon)<span class="submenu-label">@s.Menu</span></a>
+                                            <ul class="dropdown-menu submenu">
+                                                @foreach (var a in s.Items)
+                                                {
+                                                    <li><a class="dropdown-item" href="@Url.Content(a.Path)">@await MenuIcon(a.Icon)@a.Caption</a></li>
+                                                }
+                                            </ul>
+                                        </li>
+                                    }
+                                    @* Admin › Company (after Resave): the desktop's Company menu. *@
+                                    @if (companyMenu.Count > 0)
+                                    {
+                                        <li class="dropdown-submenu">
+                                            <a class="dropdown-item dropdown-toggle submenu-toggle" href="#" role="button" aria-expanded="false" aria-haspopup="true">@await MenuIcon("Company")<span class="submenu-label">Company</span></a>
+                                            <ul class="dropdown-menu submenu">
+                                                @foreach (var m in companyMenu)
+                                                {
+                                                    <li><a class="dropdown-item" asp-area="" asp-controller="@m.Controller" asp-action="Index">@await MenuIcon(m.Controller)@m.Item</a></li>
+                                                }
+                                            </ul>
+                                        </li>
+                                    }
+                                    @if (admin.Count > 0 || submenus.Count > 0 || companyMenu.Count > 0)
+                                    {
+                                        <li><hr class="dropdown-divider" /></li>
+                                    }
+                                    <li><a class="dropdown-item" asp-area="" asp-controller="License" asp-action="Index">@await MenuIcon("License")License</a></li>
+                                </ul>
+                            </li>
+                        }
+                    </ul>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        var inSetup = CompanySetupFilter.InSetup(User);
+                        var selectedYear = User.FindFirst(ManisheeClaims.FinancialYear)?.Value;
+                        var years = inSetup ? [] : (await FinancialYears.FinancialYearsAsync()).ToList();
+                        var here = Context.Request.Path + Context.Request.QueryString;
+                        @* Right-hand group: kept together on one line; moves below the menus when the screen is too narrow. *@
+                        <div class="manishee-header-right">
+                        <div class="menu-search" role="search" hidden="@inSetup">
+                            <input type="search" id="menu-search" class="form-control form-control-sm" placeholder="Search..." title="Search the menu (Ctrl+K)" autocomplete="off"
+                                   role="combobox" aria-label="Search menu" aria-expanded="false" aria-controls="menu-search-results" aria-autocomplete="list" />
+                            <ul id="menu-search-results" class="dropdown-menu menu-search-results" role="listbox" aria-label="Menu matches"></ul>
+                        </div>
+                        @* Company name above the financial year button: one narrow block, so the header fits on one row. *@
+                        <div class="header-company-block">
+                        <span class="navbar-text header-company" title="@User.FindFirst(ManisheeClaims.CompanyName)?.Value (@User.FindFirst(ManisheeClaims.Company)?.Value)">
+                            @User.FindFirst(ManisheeClaims.CompanyName)?.Value
+                            <small class="opacity-75">(@User.FindFirst(ManisheeClaims.Company)?.Value)</small>
+                        </span>
+                        @if (!inSetup)
+                        {
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-outline-light dropdown-toggle header-fy" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Financial year (click to change)">
+                                FY @User.FindFirst(ManisheeClaims.FinancialYearName)?.Value
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><h6 class="dropdown-header">Financial year</h6></li>
+                                @foreach (var y in years)
+                                {
+                                    var isSelected = y.Id.ToString() == selectedYear;
+                                    <li>
+                                        <form asp-controller="Home" asp-action="FinancialYear" method="post" class="m-0">
+                                            <input type="hidden" name="id" value="@y.Id" />
+                                            <input type="hidden" name="returnUrl" value="@here" />
+                                            <button type="submit" class="dropdown-item @(isSelected ? "active" : "")" aria-current="@(isSelected ? "true" : null)">@y.Name</button>
+                                        </form>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                        }
+                        </div>
+                        @* The user's photo (User Master) above the name; without one, the first letter of the name. *@
+                        @{ var userName = User.Identity.Name ?? ""; var roleName = User.FindFirst(ManisheeClaims.RoleName)?.Value; }
+                        <div class="header-user" title="@userName@(string.IsNullOrEmpty(roleName) ? "" : $" ({roleName})")">
+                            <span class="header-avatar" aria-hidden="true">
+                                <span class="header-avatar-initial">@(userName.Length > 0 ? char.ToUpperInvariant(userName[0]) : '?')</span>
+                                <img src="@Url.Action("MyPhoto", "Home", new { area = "" })" alt="" onerror="this.remove()" />
+                            </span>
+                            <span class="navbar-text header-user-name">@userName <small class="opacity-75">@roleName</small></span>
+                        </div>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-light btn-icon" title="Log out" aria-label="Log out">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Logout)</button>
+                        </form>
+                        </div>
+                    }
+                </div>
+            </div>
+        </nav>
+    </header>
+    }
+    <div class="@(fullScreen ? "container-fluid full-screen-body" : ViewData["WideLayout"] is true ? "container-fluid px-3 px-xl-4" : "container") @(popup ? "pt-2" : "")">
+        @* The white content panel (site.css .manishee-main); the login screen and master popups keep their own look. *@
+        <main role="main" class="@(popup || User.Identity?.IsAuthenticated != true ? "pb-3" : fullScreen ? "manishee-main full-screen-main" : "manishee-main mb-3")">
+            @* A voucher saved with the E_Way Bill / E-Invoice tabs on: its message and the requests' in a message box instead. *@
+            @if (TempData.ContainsKey("SaveResult"))
+            {
+                TempData.Remove("Success");
+                <partial name="_SaveResultDialog" />
+            }
+            else if (TempData["Success"] is string success)
+            {
+                <div class="alert alert-success" role="status">@success@if (TempData["SuccessLink"] is string successLink && Url.IsLocalUrl(successLink)) { <text> · </text><a href="@successLink" class="alert-link">View / print</a> }</div>
+            }
+            @* A voucher page shows its error in a message box instead (_VoucherErrorDialog). *@
+            @if (ViewData["ErrorShown"] is not true && TempData["Error"] is string error)
+            {
+                <div class="alert alert-danger" role="alert">@error</div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+
+    @if (!popup && !fullScreen)
+    {
+    <footer class="footer manishee-footer">
+        <div class="container">
+            &copy; 2026 - Manishee
+        </div>
+    </footer>
+    }
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

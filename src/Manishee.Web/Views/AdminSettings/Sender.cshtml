@@ -1,0 +1,62 @@
+@model Manishee.Web.Controllers.SenderViewModel
+@{
+    // frm_whatsapp / frm_emailprintsettings: Voucher Name, then its account; Active. Choosing the voucher loads what is saved.
+    var input = Model.Input;
+    var wa = Model.WhatsApp;
+    string? Error(string key) => ViewData.ModelState.TryGetValue("Input." + key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+    var chosen = input.VoucherType > 0;
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@Model.Controller" />@Model.Title</h1>
+    <div class="d-flex gap-2">
+        @if (chosen) { <button type="submit" form="snd-form" class="btn btn-primary">Save</button> }
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<form method="get" asp-controller="@Model.Controller" asp-action="Index" class="compact-form mb-3" style="max-width: 32rem">
+    <label for="snd-type" class="form-label">Voucher Name</label>
+    <select id="snd-type" name="type" class="form-select" onchange="this.form.requestSubmit()">
+        <option value="0">-- Select --</option>
+        @foreach (var v in Model.VoucherTypes)
+        {
+            <option value="@v.Id" selected="@(v.Id == input.VoucherType)">@v.Name</option>
+        }
+    </select>
+    <noscript><button type="submit" class="btn btn-outline-secondary mt-2">Get</button></noscript>
+</form>
+
+@if (!chosen)
+{
+    <p class="text-muted">Choose a voucher name.</p>
+}
+else
+{
+    <form method="post" asp-controller="@Model.Controller" asp-action="Index" id="snd-form" class="compact-form" style="max-width: 32rem" autocomplete="off">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <input type="hidden" name="Input.VoucherType" value="@input.VoucherType" />
+        <div class="mb-3">
+            <label for="snd-first" class="form-label">@(wa ? "Token" : "Username")</label>
+            <input id="snd-first" name="Input.First" value="@input.First" class="form-control @(Error("First") is null ? null : "is-invalid")" />
+            @if (Error("First") is { } e1) { <div class="invalid-feedback">@e1</div> }
+        </div>
+        <div class="mb-3">
+            <label for="snd-second" class="form-label">@(wa ? "Phone Id" : "Password")</label>
+            <input id="snd-second" name="Input.Second" value="@input.Second" type="@(wa ? "text" : "password")" class="form-control @(Error("Second") is null ? null : "is-invalid")" />
+            @if (Error("Second") is { } e2) { <div class="invalid-feedback">@e2</div> }
+        </div>
+        @if (!wa)
+        {
+            <div class="mb-3">
+                <label for="snd-extra" class="form-label">Google Drive</label>
+                <input id="snd-extra" name="Input.Extra" value="@input.Extra" class="form-control" />
+            </div>
+        }
+        <div class="form-check">
+            <input id="snd-active" name="Input.Active" type="checkbox" value="true" class="form-check-input" checked="@input.Active" />
+            <input type="hidden" name="Input.Active" value="false" />
+            <label for="snd-active" class="form-check-label">Active</label>
+        </div>
+    </form>
+}

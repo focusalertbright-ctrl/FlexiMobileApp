@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppTheme's brand colours (lib/app/theme.dart). -->
+    <color name="brand_deep">#3730A3</color>
+    <color name="brand">#4F46E5</color>
+    <color name="accent">#0EA5E9</color>
+    <!-- Behind the logo mark (launcher icon, splash). -->
+    <color name="logo_background">#FFFFFF</color>
+</resources>

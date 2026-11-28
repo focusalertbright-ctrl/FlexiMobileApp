@@ -1,0 +1,541 @@
+@using Manishee.Domain.TreeMasters
+@using Manishee.Web.Controllers
+@model Manishee.Web.Controllers.TreeFormViewModel
+@{
+    var input = Model.Input;
+    var isGroup = input.IsGroup;
+    var hasCustom = !isGroup && Model.Settings.CustomFields.Any(f => !f.Mode.IsHidden());
+    var hasImages = !isGroup && Model.Settings.ImageSlots.Count > 0;
+    var hasUnits = !isGroup && Model.Product is not null;
+    var isProduct = Model.Definition.ProductProfile is not null;
+    var editId = Model.IsEdit ? input.Id : (int?)null;
+    // Opened from a transaction screen's label: saving answers the opener, Cancel closes the window.
+    var popup = Manishee.Web.Infrastructure.MasterPopup.IsPopup(Context.Request);
+    // A new customer from the point of sale: the mobile number is required (group, account type, taxpayer and
+    // business type start as a customer's, and can be changed).
+    var posCustomer = !Model.IsEdit && !isGroup && ReferenceEquals(Model.Definition, TreeMasters.Account)
+        && Manishee.Web.Infrastructure.MasterPopup.IsFromPos(Context.Request);
+    // Keys that got an inline validation message; errors on anything else (e.g. a field an
+    // administrator set to Hidden but a rule still needs) are listed next to the Save button.
+    var shownErrorKeys = new HashSet<string>(StringComparer.Ordinal) { "" };
+}
+
+@functions {
+    // One 4-column grid for every row (2 columns on tablets): every box a quarter wide, only Name (Wide) a half.
+    private const string Cell = "col-md-6 col-lg-3";
+    private const string Wide = "col-lg-6";
+
+    private static string Star(FieldMode mode) => mode.IsMandatory() && mode.IsEditable() ? " *" : "";
+
+    /// <summary>Mandatory boxes get the red border used on the voucher forms.</summary>
+    private static string Red(FieldMode mode) => mode.IsMandatory() && mode.IsEditable() ? "mandatory" : "";
+
+    /// <summary>Fields the desktop always requires (account type, taxpayer, business type), still honouring Hidden/ReadOnly settings.</summary>
+    private static FieldMode Required(FieldMode setting) => setting switch
+    {
+        FieldMode.Hidden => FieldMode.Hidden,
+        FieldMode.ReadOnly or FieldMode.ReadOnlyMandatory => FieldMode.ReadOnlyMandatory,
+        _ => FieldMode.Mandatory
+    };
+}
+
+@{
+    // One text-like main field; Hidden fields are not rendered (the server keeps the stored value).
+    async Task Text(string label, string field, string? value, FieldMode mode, string css = Cell, string type = "text", int rows = 0)
+    {
+        if (mode.IsHidden()) return;
+        var name = "Input." + field;
+        var id = "Input_" + field.Replace('.', '_').Replace('[', '_').Replace(']', '_');
+        <div class="@css">
+            <label for="@id" class="form-label">@label@Star(mode)</label>
+            @if (rows > 0)
+            {
+                <textarea id="@id" name="@name" class="form-control master-multiline @Red(mode)" rows="1" readonly="@mode.IsReadOnly()" required="@(mode.IsMandatory() && mode.IsEditable())">@value</textarea>
+            }
+            else
+            {
+                <input id="@id" name="@name" type="@type" value="@value" class="form-control @Red(mode)" readonly="@mode.IsReadOnly()" required="@(mode.IsMandatory() && mode.IsEditable())" />
+            }
+            @Html.ValidationMessage(name, new { @class = "text-danger" })
+            @{ shownErrorKeys.Add(name); }
+        </div>
+    }
+
+    // Two inputs in one grid cell (desktop: Country Code + Mobile, Phone + Extn): a short box beside the main one.
+    async Task Pair(string label, string field, string? value, FieldMode mode, string type,
+        string shortField, string? shortValue, string shortLabel, bool shortFirst)
+    {
+        if (mode.IsHidden()) return;
+        string Id(string f) => "Input_" + f;
+        var required = mode.IsMandatory() && mode.IsEditable();
+        <div class="@Cell">
+            <label for="@Id(field)" class="form-label">@label@Star(mode)</label>
+            <div class="input-group">
+                @if (shortFirst)
+                {
+                    <input id="@Id(shortField)" name="Input.@shortField" value="@shortValue" class="form-control pair-short" placeholder="@shortLabel" aria-label="@shortLabel" readonly="@mode.IsReadOnly()" />
+                }
+                <input id="@Id(field)" name="Input.@field" type="@type" value="@value" class="form-control @Red(mode)" readonly="@mode.IsReadOnly()" required="@required" />
+                @if (!shortFirst)
+                {
+                    <input id="@Id(shortField)" name="Input.@shortField" value="@shortValue" class="form-control pair-short" placeholder="@shortLabel" aria-label="@shortLabel" readonly="@mode.IsReadOnly()" />
+                }
+            </div>
+            @Html.ValidationMessage("Input." + shortField, new { @class = "text-danger" })
+            @Html.ValidationMessage("Input." + field, new { @class = "text-danger" })
+            @{ shownErrorKeys.Add("Input." + shortField); shownErrorKeys.Add("Input." + field); }
+        </div>
+    }
+
+    async Task Select(string label, string field, SelectList items, FieldMode mode, string css = Cell, string none = "-- None --")
+    {
+        if (mode.IsHidden()) return;
+        var name = "Input." + field;
+        var id = "Input_" + field.Replace('.', '_').Replace('[', '_').Replace(']', '_');
+        <div class="@css">
+            <label for="@id" class="form-label">@label@Star(mode)</label>
+            <select id="@id" name="@name" class="form-select @Red(mode)" disabled="@mode.IsReadOnly()" required="@(mode.IsMandatory() && mode.IsEditable())">
+                <option value="0">@none</option>
+                @foreach (var item in items)
+                {
+                    <option value="@item.Value" selected="@item.Selected">@item.Text</option>
+                }
+            </select>
+            @if (mode.IsReadOnly())
+            {
+                // Disabled selects are not posted; carry the value (the server ignores it except for the parent on create).
+                <input type="hidden" name="@name" value="@(items.FirstOrDefault(i => i.Selected)?.Value ?? "0")" />
+            }
+            @Html.ValidationMessage(name, new { @class = "text-danger" })
+            @{ shownErrorKeys.Add(name); }
+        </div>
+    }
+}
+
+@* Title bar with Save / Cancel, kept in view while scrolling (as the voucher forms); the buttons submit the form below
+   through form="tree-form". *@
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")" />@ViewData["Title"]</h1>
+        <span class="small text-muted"><span class="mandatory-key" aria-hidden="true"></span> Fields with a red border are mandatory.</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <button type="submit" form="tree-form" class="btn btn-primary">@(Model.IsEdit ? "Update" : "Save")</button>
+        @if (popup)
+        {
+            <button type="button" class="btn btn-outline-secondary" onclick="window.close()">Cancel</button>
+        }
+        else
+        {
+            <a asp-action="Index" asp-route-group="@input.ParentId" class="btn btn-outline-secondary">Cancel</a>
+        }
+    </div>
+</div>
+@if (Model.Record?.CreatedAt is { } created)
+{
+    <p class="text-muted small mb-3">Created @created.ToString("dd-MM-yyyy HH:mm")@(Model.Record.EditedAt is { } edited ? $" · last edited {edited:dd-MM-yyyy HH:mm}" : "")</p>
+}
+
+<form id="tree-form" asp-action="@(Model.IsEdit ? "Edit" : "Create")" asp-route-id="@editId" method="post" enctype="multipart/form-data" class="mt-3">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <input type="hidden" name="Input.IsGroup" value="@(isGroup ? "true" : "false")" />
+    @if (popup)
+    {
+        <input type="hidden" name="popup" value="1" />
+    }
+    @if (posCustomer)
+    {
+        <input type="hidden" name="@Manishee.Web.Infrastructure.MasterPopup.Source" value="@Manishee.Web.Infrastructure.MasterPopup.FromPos" />
+    }
+    @{
+        // List binding needs every index 0-9: post slots that are not rendered as an editable (or read-only
+        // text) input as hidden fields. The server ignores them and keeps the stored values.
+        var postedSlots = isGroup ? new HashSet<int>() : Model.Settings.CustomFields
+            .Where(f => !f.Mode.IsHidden() && !(f.Type == CustomFieldType.Combobox && f.Mode.IsReadOnly()))
+            .Select(f => f.Index - 1).ToHashSet();
+    }
+    @for (var slot = 0; slot < 10; slot++)
+    {
+        if (!postedSlots.Contains(slot))
+        {
+            <input type="hidden" name="Input.Custom[@slot]" value="@input.Custom[slot]" />
+        }
+    }
+
+    @if (hasCustom || hasImages || hasUnits)
+    {
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-main" type="button" role="tab">Main</button></li>
+            @if (hasUnits)
+            {
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-units" type="button" role="tab">Units &amp; Rates</button></li>
+            }
+            @if (hasCustom)
+            {
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-custom" type="button" role="tab">Custom</button></li>
+            }
+            @if (hasImages)
+            {
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-attach" type="button" role="tab">Attachments</button></li>
+            }
+        </ul>
+    }
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="tab-main" role="tabpanel">
+            <div class="row g-3">
+                @* The 4-column grid: Name takes a half, every other box a quarter, flowing row by row. *@
+                @{ await Text("Name", nameof(input.Name), input.Name, FieldMode.Mandatory, Wide); }
+                @{ await Text("Code", nameof(input.Code), input.Code, isGroup ? FieldMode.Normal : Model.Mode("fCode")); }
+                @{ await Select(isProduct ? "Product Group" : "Group", nameof(input.ParentId), Model.Parents, isGroup ? FieldMode.Mandatory : Model.Mode("fgrpid"), Cell, "-- Select Group --"); }
+
+                @if (Model.AccountTypes is not null)
+                {
+                    await Select("Account Type", nameof(input.AccountTypeId), Model.AccountTypes, isGroup ? FieldMode.Mandatory : Required(Model.Mode("fAccounType")), Cell, "-- Select --");
+                }
+                @if (!isGroup && Model.Taxpayers is not null)
+                {
+                    await Select("Type of Taxpayer", nameof(input.TaxpayerId), Model.Taxpayers, Required(Model.Mode("ftypeoftexpayer")), Cell, "-- Select --");
+                    await Select("Business Type", nameof(input.BusinessTypeId), Model.BusinessTypes!, Required(Model.Mode("fbusinesstype")), Cell, "-- Select --");
+                }
+
+                @if (!isGroup)
+                {
+                    await Text("Print Description", nameof(input.PrintName), input.PrintName, Model.Mode("fprintname"));
+                    if (Model.Settings.ShowTamilName)
+                    {
+                        await Text("Tamil Name", nameof(input.TamilName), input.TamilName, Model.Mode("ftamilname"));
+                    }
+                }
+                else if (Model.Product is { } groupLookups)
+                {
+                    // frm_product_master for a group: Name, Code, Product Group, Print Description, Product Type, Active.
+                    await Text("Print Description", nameof(input.PrintName), input.PrintName, FieldMode.Normal);
+                    await Select("Product Type", "Product.ProductTypeId", ProductLookups.Select(groupLookups.ProductTypes, input.Product.ProductTypeId), FieldMode.Mandatory, Cell, "-- Select --");
+                }
+
+                @if (!isGroup && Model.Product is { } mainLookups)
+                {
+                    var mainInput = input.Product;
+                    await Select("Product Type", "Product.ProductTypeId", ProductLookups.Select(mainLookups.ProductTypes, mainInput.ProductTypeId), Required(Model.Mode("fAccounType")), Cell, "-- Select --");
+                    await Select("Product Category", "Product.CategoryId", ProductLookups.Select(mainLookups.Categories, mainInput.CategoryId), FieldMode.Mandatory, Cell, "-- Select --");
+                    await Select("Valuation Method", "Product.ValuationMethodId", ProductLookups.Select(mainLookups.ValuationMethods, mainInput.ValuationMethodId), FieldMode.Mandatory, Cell, "-- Select --");
+                    await Text("HSN Code", "Product.HsnCode", mainInput.HsnCode, FieldMode.Normal);
+                    // Read-only, as on the desktop: the taxes come from the rates and are changed in Rate Master.
+                    await Select("Sales Tax", "Product.SalesTaxId", ProductLookups.Select(mainLookups.Taxes, mainInput.SalesTaxId), FieldMode.ReadOnly);
+                    await Select("Purchase Tax", "Product.PurchaseTaxId", ProductLookups.Select(mainLookups.Taxes, mainInput.PurchaseTaxId), FieldMode.ReadOnly);
+                    await Text("Bar Code", "Product.Barcode", mainInput.Barcode, Model.Settings.IsSet(3) ? FieldMode.Mandatory : FieldMode.Normal);
+                    await Text("Bar Code1", "Product.Barcode2", mainInput.Barcode2, Model.Settings.IsSet(4) ? FieldMode.Mandatory : FieldMode.Normal);
+                    await Text("Re-Order Level", "Product.ReorderLevel", mainInput.ReorderLevel?.ToString(System.Globalization.CultureInfo.InvariantCulture), FieldMode.Normal, Cell, "number");
+                    await Select("Cost Center", nameof(input.CostCenterId), ProductLookups.Select(mainLookups.CostCenters, input.CostCenterId), Model.Mode("fCostcenter"));
+                    await Select("Warehouse", "Product.WarehouseId", ProductLookups.Select(mainLookups.Warehouses, mainInput.WarehouseId), FieldMode.Normal);
+                }
+
+                @if (!isGroup && Model.Definition.HasContactFields)
+                {
+                    await Text("Email", nameof(input.Email), input.Email, Model.Mode("femail"), Cell, "email");
+                    await Pair("Mobile", nameof(input.Mobile), input.Mobile, posCustomer ? FieldMode.Mandatory : Model.Mode("fmobile"), "tel", nameof(input.CountryCode), input.CountryCode, "Code", shortFirst: true);
+                    await Pair("Phone", nameof(input.Phone), input.Phone, Model.Mode("falterphone"), "tel", nameof(input.Extension), input.Extension, "Extn", shortFirst: true);
+                    await Text("GSTIN", nameof(input.Gstin), input.Gstin, Model.Mode("fGSTIN"));
+                    await Text("PAN", nameof(input.Pan), input.Pan, Model.Mode("fpan"));
+                    await Text("Address", nameof(input.Address), input.Address, Model.Mode("faddress"), Cell, rows: 1);
+                    await Select("City", nameof(input.CityId), Model.Cities, Model.Mode("fcity"));
+                    await Select("State", nameof(input.StateId), Model.States, Model.Mode("fstate"));
+                    await Select("Country", nameof(input.CountryId), Model.Countries, Model.Mode("fcountry"));
+                    await Text("Pin", nameof(input.Pin), input.Pin, Model.Mode("fpincode"));
+
+                    if (Model.PaymentTerms is not null)
+                    {
+                        await Text("Credit Limit", nameof(input.CreditLimit), input.CreditLimit?.ToString(System.Globalization.CultureInfo.InvariantCulture), Model.Mode("fcreditlimit"), Cell, "number");
+                        await Select("Payment Terms", nameof(input.PaymentTermsId), Model.PaymentTerms, Model.Mode("fPaymentTerms"));
+                        await Text("Credit Days", nameof(input.CreditDays), input.CreditDays?.ToString(), Model.Mode("fcreditdays"), Cell, "number");
+                    }
+                    if (Model.Customers is not null)
+                    {
+                        await Select("Customer", nameof(input.CustomerId), Model.Customers, FieldMode.Normal);
+                    }
+                    if (Model.CostCenters is not null)
+                    {
+                        await Select("Cost Center", nameof(input.CostCenterId), Model.CostCenters, Model.Mode("fCostcenter"));
+                        await Select("Ship To", nameof(input.ShipToId), Model.ShipTos!, FieldMode.Normal);
+                    }
+                }
+
+                @if (!isGroup && Model.Definition.ExtraField is { } extra)
+                {
+                    await Text(extra.Label, nameof(input.Extra), input.Extra?.ToString(System.Globalization.CultureInfo.InvariantCulture), FieldMode.Normal, Cell, "number");
+                }
+
+                @if (!Model.Mode("fstatus").IsHidden() || isGroup)
+                {
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input id="Input_IsActive" name="Input.IsActive" type="checkbox" value="true" class="form-check-input"
+                                   checked="@input.IsActive" disabled="@(!isGroup && Model.Mode("fstatus").IsReadOnly())" />
+                            <input type="hidden" name="Input.IsActive" value="false" />
+                            <label for="Input_IsActive" class="form-check-label">Active</label>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (hasUnits)
+        {
+            var pl = Model.Product!;
+            var pi = input.Product;
+            static string Num(double? v) => v?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+            <div class="tab-pane fade" id="tab-units" role="tabpanel">
+                <h2 class="h6 text-muted">Unit Conversion</h2>
+                <div class="row g-3 mb-4">
+                    @{ await Select("Base Unit", "Product.BaseUnitId", ProductLookups.Select(pl.Units, pi.BaseUnitId), FieldMode.Mandatory, Cell, "-- Select --"); }
+                    @{ await Select("Purchase Unit", "Product.PurchaseUnitId", ProductLookups.Select(pl.Units, pi.PurchaseUnitId), FieldMode.Normal); }
+                    @{ await Select("Sale Unit", "Product.SaleUnitId", ProductLookups.Select(pl.Units, pi.SaleUnitId), FieldMode.Normal); }
+                    <div class="w-100 m-0 p-0"></div>
+                    @for (var i = 0; i < 3; i++)
+                    {
+                        await Select($"Conversion Unit{i + 1}", $"Product.ConversionUnitIds[{i}]", ProductLookups.Select(pl.Units, pi.ConversionUnitIds[i]), FieldMode.Normal);
+                        await Text($"Conversion Unit Value{i + 1}", $"Product.ConversionValues[{i}]", Num(pi.ConversionValues[i]), FieldMode.Normal, Cell, "number");
+                    }
+                </div>
+
+                <h2 class="h6 text-muted">Rates</h2>
+                <div class="row g-3">
+                    @{ await Select("Price Book", "Product.PriceBookId", ProductLookups.Select(pl.PriceBooks, pi.PriceBookId), FieldMode.Mandatory, Cell, "-- Select --"); }
+                    @{ await Text("Effect From", "Product.RateDate", pi.RateDate?.ToString("yyyy-MM-dd"), FieldMode.Mandatory, Cell, "date"); }
+                    <div class="col-lg-6">
+                        <span class="form-label d-block">Rate Type</span>
+                        @foreach (var (value, text) in new[] { (0, "Overall"), (1, "Account wise"), (2, "Cost center wise") })
+                        {
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" id="RateType@(value)" name="Input.Product.RateType" value="@value" checked="@(pi.RateType == value)" />
+                                <label class="form-check-label" for="RateType@(value)">@text</label>
+                            </div>
+                        }
+                    </div>
+                    @for (var i = 0; i < 3; i++)
+                    {
+                        var label = i == 0 ? "Selling Rate" : $"Selling Rate{i}";
+                        await Text(label, $"Product.SellingRates[{i}]", Num(pi.SellingRates[i]), FieldMode.Normal, Cell, "number");
+                    }
+                    <div class="w-100 m-0 p-0"></div>
+                    @for (var i = 0; i < 3; i++)
+                    {
+                        var label = i == 0 ? "Buying Rate" : $"Buying Rate{i}";
+                        await Text(label, $"Product.BuyingRates[{i}]", Num(pi.BuyingRates[i]), FieldMode.Normal, Cell, "number");
+                    }
+                    <div class="col-12 form-text">
+                        Rates apply to the selected price book from the "Effect From" date. Sales/Purchase Tax come from the rates
+                        and are changed in Rate Master@(Model.IsEdit ? "" : " once the product is saved").
+                        @if (Model.CurrentRates is { } cr && (cr.SellingFrom ?? cr.BuyingFrom) is { } from)
+                        {
+                            <span>Showing the latest rates (effective @from.ToString("dd-MM-yyyy")). Unchanged rates are not re-saved.</span>
+                        }
+                    </div>
+                    @if (Model.IsEdit)
+                    {
+                        <div class="col-12">
+                            <a asp-controller="ProductMaster" asp-action="Rates" asp-route-id="@input.Id" class="btn btn-sm btn-outline-secondary">Rate Master (account / cost center wise)...</a>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (hasCustom)
+        {
+            <div class="tab-pane fade" id="tab-custom" role="tabpanel">
+                <div class="row g-3">
+                    @foreach (var field in Model.Settings.CustomFields.Where(f => !f.Mode.IsHidden()))
+                    {
+                        var slot = field.Index - 1;
+                        var name = $"Input.Custom[{slot}]";
+                        var id = $"Input_Custom_{slot}";
+                        var value = input.Custom[slot];
+                        var required = field.Mode.IsMandatory() && field.Mode.IsEditable();
+                        var red = Red(field.Mode);
+                        <div class="@Cell">
+                            <label for="@id" class="form-label">@field.Label@Star(field.Mode)</label>
+                            @switch (field.Type)
+                            {
+                                case CustomFieldType.MultilineText:
+                                    <textarea id="@id" name="@name" class="form-control master-multiline @red" rows="1" readonly="@field.Mode.IsReadOnly()" required="@required">@value</textarea>
+                                    break;
+                                case CustomFieldType.Number:
+                                    <input id="@id" name="@name" type="number" step="1" value="@value" class="form-control @red" readonly="@field.Mode.IsReadOnly()" required="@required" />
+                                    break;
+                                case CustomFieldType.Decimal:
+                                    <input id="@id" name="@name" type="number" step="any" value="@value" class="form-control @red" readonly="@field.Mode.IsReadOnly()" required="@required" />
+                                    break;
+                                case CustomFieldType.Date:
+                                case CustomFieldType.MaskedDate:
+                                    <input id="@id" name="@name" type="date" value="@value" class="form-control @red" readonly="@field.Mode.IsReadOnly()" required="@required" />
+                                    break;
+                                case CustomFieldType.Combobox:
+                                    <select id="@id" name="@name" class="form-select @red" disabled="@field.Mode.IsReadOnly()" required="@required">
+                                        <option value="">-- Select --</option>
+                                        @foreach (var o in Model.ComboOptions.GetValueOrDefault(field.Index) ?? new SelectList(Array.Empty<object>()))
+                                        {
+                                            <option value="@o.Value" selected="@o.Selected">@o.Text</option>
+                                        }
+                                    </select>
+                                    break;
+                                default:
+                                    <input id="@id" name="@name" type="text" value="@value" class="form-control @red" readonly="@field.Mode.IsReadOnly()" required="@required" />
+                                    break;
+                            }
+                            @Html.ValidationMessage($"Input.Custom[{slot}]", new { @class = "text-danger" })
+                            @{ shownErrorKeys.Add($"Input.Custom[{slot}]"); }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (hasImages)
+        {
+            <div class="tab-pane fade" id="tab-attach" role="tabpanel">
+                <div class="row g-3">
+                    @foreach (var slot in Model.Settings.ImageSlots)
+                    {
+                        var has = Model.Record?.HasImage[slot.Index - 1] == true;
+                        <div class="col-sm-6 col-lg-4">
+                            <div class="border rounded p-2 h-100">
+                                <div class="fw-semibold mb-2">@slot.Label@Star(slot.Mode)</div>
+                                @if (has)
+                                {
+                                    <a asp-action="Image" asp-route-id="@input.Id" asp-route-slot="@slot.Index" target="_blank" rel="noopener">
+                                        <img src="@Url.Action("Image", new { id = input.Id, slot = slot.Index })" alt="@slot.Label" class="img-fluid rounded mb-2" style="max-height: 160px" />
+                                    </a>
+                                }
+                                else
+                                {
+                                    <p class="text-muted small">No image</p>
+                                }
+                                @if (slot.Mode.IsEditable())
+                                {
+                                    <label for="Image@(slot.Index)" class="form-label small">@(has ? "Replace" : "Upload") (JPG, PNG, GIF, BMP; max 2 MB)</label>
+                                    <input id="Image@(slot.Index)" name="Image@(slot.Index)" type="file" accept=".jpg,.jpeg,.png,.gif,.bmp,image/*" class="form-control form-control-sm" />
+                                    @if (has)
+                                    {
+                                        <div class="form-check mt-2">
+                                            <input id="RemoveImage@(slot.Index)" name="RemoveImage@(slot.Index)" type="checkbox" value="true" class="form-check-input" />
+                                            <label for="RemoveImage@(slot.Index)" class="form-check-label small">Remove image</label>
+                                        </div>
+                                    }
+                                }
+                                @Html.ValidationMessage($"Image{slot.Index}", new { @class = "text-danger small" })
+                                @{ shownErrorKeys.Add($"Image{slot.Index}"); }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    @{
+        var otherErrors = ViewData.ModelState
+            .Where(kv => !shownErrorKeys.Contains(kv.Key))
+            .SelectMany(kv => kv.Value!.Errors.Select(e => e.ErrorMessage))
+            .Where(m => !string.IsNullOrEmpty(m))
+            .Distinct()
+            .ToList();
+    }
+    @if (otherErrors.Count > 0)
+    {
+        <div class="alert alert-danger mt-3 mb-0" role="alert">
+            <ul class="mb-0">
+                @foreach (var message in otherErrors)
+                {
+                    <li>@message</li>
+                }
+            </ul>
+        </div>
+    }
+
+</form>
+
+@section Scripts {
+    @if (!isGroup)
+    {
+        <script type="application/json" id="city-states">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CityStates.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value)))</script>
+        <script>
+            // As the desktop master forms do while typing:
+            // - a city selects its state (cmb_city_SelectedIndexChanged → GetStateUsingCity);
+            // - a 15-character GSTIN fills the PAN with its characters 3-12, an emptied GSTIN empties it (txt_gstin_Leave);
+            // - the name is copied to the print name unless Add Fields › Dont Refresh Print Name is set (txt_Account_Name_Leave).
+            (function () {
+                const byId = id => document.getElementById(id);
+                // A read-only select is disabled and posts through a hidden input of the same name: keep both in step.
+                const setSelect = (select, value) => {
+                    select.value = String(value);
+                    const hidden = select.parentElement.querySelector(`input[type=hidden][name="${select.name}"]`);
+                    if (hidden) hidden.value = String(value);
+                };
+                const states = JSON.parse(byId("city-states").textContent);
+                const city = byId("Input_CityId"), state = byId("Input_StateId");
+                if (city && state) city.addEventListener("change", () => {
+                    if (city.value !== "0") setSelect(state, states[city.value] ?? 0);
+                });
+                const gstin = byId("Input_Gstin"), pan = byId("Input_Pan");
+                if (gstin && pan && !pan.readOnly) gstin.addEventListener("change", () => {
+                    const g = gstin.value.trim();
+                    if (g.length === 15) pan.value = g.substring(2, 12);
+                    else if (g === "") pan.value = "";
+                });
+                const name = byId("Input_Name"), printName = byId("Input_PrintName");
+                if (name && printName && !printName.readOnly && @(Model.Settings.DontRefreshPrintName ? "false" : "true"))
+                    name.addEventListener("change", () => printName.value = name.value.trim());
+            })();
+        </script>
+    }
+    @if (isProduct)
+    {
+        <script type="application/json" id="group-product-types">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GroupAccountTypes.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value)))</script>
+        <script>
+            // frm_product_master while typing:
+            // - a group's name is kept in capitals and copied to its print name (txt_Account_Name_Leave);
+            // - a new product or group takes its group's product type (LoadDefault);
+            // - a base unit fills empty purchase and sale units (cmb_base_unit_Leave).
+            (function () {
+                const byId = id => document.getElementById(id);
+                const isGroup = @(isGroup ? "true" : "false");
+                const name = byId("Input_Name"), printName = byId("Input_PrintName");
+                if (isGroup && name) name.addEventListener("change", () => {
+                    name.value = name.value.trim().toUpperCase();
+                    if (printName && !printName.readOnly && @(Model.Settings.DontRefreshPrintName ? "false" : "true")) printName.value = name.value;
+                });
+                const types = JSON.parse(byId("group-product-types").textContent);
+                const group = byId("Input_ParentId"), type = byId("Input_Product_ProductTypeId");
+                if (group && type && !type.disabled) group.addEventListener("change", () => { const t = types[group.value]; if (t) type.value = String(t); });
+                const fillEmpty = (from, ...targets) => {
+                    if (from) from.addEventListener("change", () => {
+                        if (from.value === "0") return;
+                        for (const t of targets) if (t && !t.disabled && t.value === "0") t.value = from.value;
+                    });
+                };
+                fillEmpty(byId("Input_Product_BaseUnitId"), byId("Input_Product_PurchaseUnitId"), byId("Input_Product_SaleUnitId"));            })();
+        </script>
+    }
+    @if (Model.Definition.AccountProfile is not null && !Model.IsEdit)
+    {
+        <script type="application/json" id="group-account-types">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GroupAccountTypes.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value)))</script>
+        <script>
+            // frm_account_master defaults: a new account takes its group's account type; the taxpayer decides the business
+            // type (UIN Holder → B2C, Exporter/Importer → none, any other → B2B).
+            (function () {
+                const types = JSON.parse(document.getElementById("group-account-types").textContent);
+                const group = document.getElementById("Input_ParentId");
+                const type = document.getElementById("Input_AccountTypeId");
+                if (group && type) group.addEventListener("change", () => { const t = types[group.value]; if (t) type.value = String(t); });
+                const taxpayer = document.getElementById("Input_TaxpayerId");
+                const business = document.getElementById("Input_BusinessTypeId");
+                if (taxpayer && business) taxpayer.addEventListener("change", () => {
+                    business.value = taxpayer.value === "@AccountTypes.UinHolderTaxpayer" ? "@AccountTypes.B2C"
+                        : taxpayer.value === "@AccountTypes.ExporterImporterTaxpayer" ? "0" : "@AccountTypes.B2B";
+                });
+            })();
+        </script>
+    }
+}

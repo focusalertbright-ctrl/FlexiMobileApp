@@ -1,0 +1,27 @@
+@model Manishee.Domain.Licensing.LicenseAbout
+@* The desktop's License menu (AboutBox1, "License Details"): the product, its version and release, and the License button. *@
+<div class="license-about mx-auto">
+    <h1 class="h3 mb-3 title-with-icon"><partial name="_ScreenIcon" model="@("License")" />License Details</h1>
+    <div class="row g-4 align-items-stretch">
+        <div class="col-sm-4 text-center">
+            <img src="~/images/manishee-billing-logo.png" alt="Manishee for Billing" class="img-fluid rounded license-logo" />
+        </div>
+        <div class="col-sm-8 d-flex flex-column">
+            <dl class="mb-3">
+                <dt class="visually-hidden">Product</dt>
+                <dd class="fs-5 fw-semibold mb-1">@Model.ProductName</dd>
+                <dt class="visually-hidden">Version</dt>
+                <dd class="mb-1">@Model.Version</dd>
+                <dt class="visually-hidden">Copyright</dt>
+                <dd class="mb-1">@Model.Copyright</dd>
+                <dt class="visually-hidden">Release date</dt>
+                <dd class="mb-1">@(Model.ReleaseDate.Length > 0 ? Model.ReleaseDate : "Release Date")</dd>
+            </dl>
+            <p class="border rounded p-2 small text-muted mb-3">@Model.Description</p>
+            <div class="d-flex justify-content-end gap-2 mt-auto">
+                <a asp-action="Details" class="btn btn-primary">License</a>
+                <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </div>
+    </div>
+</div>

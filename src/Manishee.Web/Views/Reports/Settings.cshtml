@@ -1,0 +1,208 @@
+@model Manishee.Web.Controllers.VoucherReportSettingsViewModel
+@using Manishee.Domain.Reports
+@{
+    // frm_setting_reportform ("Setting Reports"): tab Setting is the grid of fl_reportvchcolumn rows of one view
+    // (Column Name, Aggregate, Conversion, Query, Decimal, Width, Index, Alias, Total, Visible) with Up / Down and Delete;
+    // tab Setting2 is the view's Where / Group by / Order by (fl_reportconditionsetting).
+    var s = Model.Settings;
+    var type = s.Type;
+    var input = s.Input;
+    var max = VoucherReportSettingOptions.MaxText;
+    string Error(string key) => ViewData.ModelState.TryGetValue("Input." + key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : "";
+    var errorCount = ViewData.ModelState.Values.Sum(v => v.Errors.Count);
+    var setting2Error = Error("GroupBy").Length > 0;
+    string ColumnText(ReportSourceColumn c) => $"{c.Name} ({c.DataType})";
+    // The tr of a row; the template for Add Row uses index "__i__" (renumbered on submit).
+    async Task Row(string i, int number, VoucherReportSettingRow r)
+    {
+        var known = s.Columns.Any(c => c.Name.Equals(r.Column ?? "", StringComparison.OrdinalIgnoreCase));
+        <tr data-row>
+            <td class="text-muted small text-nowrap" data-number>@number</td>
+            <td>
+                <input type="hidden" name="Input.Rows[@i].Id" value="@r.Id" data-field="Id" />
+                <select name="Input.Rows[@i].Column" class="form-select form-select-sm report-setting-column" data-field="Column" aria-label="Column name">
+                    <option value=""></option>
+                    @if (!known && !string.IsNullOrWhiteSpace(r.Column))
+                    {
+                        <option value="@r.Column" selected>@r.Column (not found)</option>
+                    }
+                    @foreach (var c in s.Columns)
+                    {
+                        <option value="@c.Name" data-type="@c.DataType" selected="@(c.Name.Equals(r.Column ?? "", StringComparison.OrdinalIgnoreCase))">@ColumnText(c)</option>
+                    }
+                </select>
+                <span class="text-danger small" data-error="Column">@Error($"Rows[{i}].Column")</span>
+            </td>
+            <td>
+                <select name="Input.Rows[@i].Aggregate" class="form-select form-select-sm" data-field="Aggregate" aria-label="Aggregate">
+                    <option value=""></option>
+                    @foreach (var o in VoucherReportSettingOptions.Aggregates)
+                    {
+                        <option selected="@(o.Equals(r.Aggregate ?? "", StringComparison.OrdinalIgnoreCase))">@o</option>
+                    }
+                </select>
+                <span class="text-danger small">@Error($"Rows[{i}].Aggregate")</span>
+            </td>
+            <td>
+                <select name="Input.Rows[@i].Conversion" class="form-select form-select-sm" data-field="Conversion" aria-label="Conversion">
+                    @foreach (var o in VoucherReportSettingOptions.Conversions)
+                    {
+                        <option selected="@(o.Equals(string.IsNullOrWhiteSpace(r.Conversion) ? "false" : r.Conversion, StringComparison.OrdinalIgnoreCase))">@o</option>
+                    }
+                </select>
+                <span class="text-danger small">@Error($"Rows[{i}].Conversion")</span>
+            </td>
+            <td><input name="Input.Rows[@i].Query" value="@r.Query" class="form-control form-control-sm font-monospace" data-field="Query" aria-label="Query" /></td>
+            <td>
+                <select name="Input.Rows[@i].Decimal" class="form-select form-select-sm" data-field="Decimal" aria-label="Decimal">
+                    <option value=""></option>
+                    @for (var d = 0; d <= 4; d++)
+                    {
+                        <option selected="@(d.ToString() == (r.Decimal ?? "").Trim())">@d</option>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(r.Decimal) && !(r.Decimal.Trim().Length == 1 && r.Decimal.Trim()[0] is >= '0' and <= '4'))
+                    {
+                        <option selected>@r.Decimal</option>
+                    }
+                </select>
+                <span class="text-danger small">@Error($"Rows[{i}].Decimal")</span>
+            </td>
+            <td>
+                <input name="Input.Rows[@i].Width" value="@r.Width" inputmode="numeric" maxlength="4" class="form-control form-control-sm text-end" data-field="Width" aria-label="Width" />
+                <span class="text-danger small">@Error($"Rows[{i}].Width")</span>
+            </td>
+            <td>
+                <input name="Input.Rows[@i].Alias" value="@r.Alias" maxlength="@max" class="form-control form-control-sm" data-field="Alias" aria-label="Alias" />
+                <span class="text-danger small">@Error($"Rows[{i}].Alias")</span>
+            </td>
+            <td>
+                <select name="Input.Rows[@i].Total" class="form-select form-select-sm" data-field="Total" aria-label="Total">
+                    @foreach (var o in VoucherReportSettingOptions.Totals)
+                    {
+                        <option selected="@(o.Equals(string.IsNullOrWhiteSpace(r.Total) ? "yes" : r.Total, StringComparison.OrdinalIgnoreCase))">@o</option>
+                    }
+                </select>
+            </td>
+            <td>
+                <select name="Input.Rows[@i].Visible" class="form-select form-select-sm" data-field="Visible" aria-label="Visible">
+                    @foreach (var o in VoucherReportSettingOptions.Visibles)
+                    {
+                        <option selected="@(o.Equals(string.IsNullOrWhiteSpace(r.Visible) ? "true" : r.Visible, StringComparison.OrdinalIgnoreCase))">@o</option>
+                    }
+                </select>
+            </td>
+            <td class="text-nowrap">
+                <button type="button" class="btn btn-sm btn-outline-secondary px-2" data-move="-1" title="Move up" aria-label="Move up">&uarr;</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary px-2" data-move="1" title="Move down" aria-label="Move down">&darr;</button>
+                <button type="button" class="btn btn-sm btn-outline-danger btn-icon" data-delete title="Delete this column" aria-label="Delete this column">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Delete)</button>
+            </td>
+        </tr>
+        await Task.CompletedTask;
+    }
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <div>
+        <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="type.Controller" />Setting Reports</h1>
+        <div class="text-muted small">@type.Title Report · @VoucherReportModes.Title(input.Mode, type)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="submit" form="report-settings-form" class="btn btn-sm btn-primary btn-with-icon">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Save)Save</button>
+        <a href="@Model.ReturnUrl" class="btn btn-sm btn-outline-secondary btn-with-icon" id="report-settings-close" title="Back to the report">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Cancel)Close</a>
+    </div>
+</div>
+
+@* Each view of the report has its own columns (the desktop opens the setting of the view shown). *@
+<form method="get" action="@Url.Content($"~/Reports/{Model.TypeKey}/Settings")" class="row g-2 align-items-end mb-2" id="report-settings-view">
+    <div class="col-md-6 col-lg-3">
+        <label for="settings-mode" class="form-label small mb-1">View</label>
+        <select id="settings-mode" name="mode" class="form-select form-select-sm">
+            @foreach (var m in VoucherReportModes.For(type))
+            {
+                <option value="@m" selected="@(m == input.Mode)">@VoucherReportModes.Title(m, type)</option>
+            }
+        </select>
+    </div>
+    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+    <noscript><div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-secondary">Open</button></div></noscript>
+</form>
+
+<form id="report-settings-form" method="post" action="@Url.Content($"~/Reports/{Model.TypeKey}/Settings")">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="Input.Mode" value="@input.Mode" />
+    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+    @if (errorCount > 0)
+    {
+        <div class="alert alert-danger py-2" role="alert">
+            @(Error("").Length > 0 ? Error("") : ViewData.ModelState.TryGetValue("", out var g) && g.Errors.Count > 0 ? g.Errors[0].ErrorMessage : "Please correct the highlighted values.")
+        </div>
+    }
+
+    <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(setting2Error ? "" : "active")" id="tab-setting" data-bs-toggle="tab" data-bs-target="#pane-setting" type="button" role="tab"
+                    aria-controls="pane-setting" aria-selected="@(setting2Error ? "false" : "true")">Setting</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(setting2Error ? "active" : "")" id="tab-setting2" data-bs-toggle="tab" data-bs-target="#pane-setting2" type="button" role="tab"
+                    aria-controls="pane-setting2" aria-selected="@(setting2Error ? "true" : "false")">Setting2</button>
+        </li>
+    </ul>
+    <div class="tab-content border border-top-0 rounded-bottom p-2 mb-2">
+        <div class="tab-pane fade @(setting2Error ? "" : "show active")" id="pane-setting" role="tabpanel" aria-labelledby="tab-setting">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-2 report-settings-grid" aria-label="Report columns">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="small" title="Index: the column's place in the report">Index</th>
+                            <th class="small" style="min-width:14rem">Column Name</th>
+                            <th class="small" style="min-width:6rem">Aggregate</th>
+                            <th class="small" style="min-width:5.5rem">Conversion</th>
+                            <th class="small" style="min-width:12rem">Query</th>
+                            <th class="small" style="min-width:4.5rem">Decimal</th>
+                            <th class="small" style="min-width:4.5rem">Width</th>
+                            <th class="small" style="min-width:10rem">Alias</th>
+                            <th class="small" style="min-width:4.5rem">Total</th>
+                            <th class="small" style="min-width:5rem">Visible</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="report-settings-rows">
+                        @for (var i = 0; i < input.Rows.Count; i++)
+                        {
+                            await Row(i.ToString(), i + 1, input.Rows[i]);
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <template id="report-settings-template">
+                @{ await Row("__i__", 0, new VoucherReportSettingRow { Width = VoucherReportSettingOptions.DefaultWidth }); }
+            </template>
+            <button type="button" class="btn btn-sm btn-outline-primary btn-with-icon" id="report-settings-add">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Add)Add Column</button>
+            <p class="small text-muted mt-2 mb-0">
+                The rows are the report's columns in order (↑ ↓ move a row). Alias is the caption; Total adds the column up in the totals row;
+                Visible false hides it; Decimal and Width set its decimals and width. Aggregate, Conversion and Query, and the Setting2 conditions, are used by
+                the desktop report: the web report adds up each column itself and does not run SQL from the settings.
+            </p>
+        </div>
+        <div class="tab-pane fade @(setting2Error ? "show active" : "")" id="pane-setting2" role="tabpanel" aria-labelledby="tab-setting2">
+            <div class="mb-2">
+                <label for="settings-where" class="form-label small mb-1">Where</label>
+                <textarea id="settings-where" name="Input.Where" rows="3" class="form-control form-control-sm font-monospace">@input.Where</textarea>
+            </div>
+            <div class="mb-2">
+                <label for="settings-groupby" class="form-label small mb-1">Group by</label>
+                <textarea id="settings-groupby" name="Input.GroupBy" rows="3" class="form-control form-control-sm font-monospace" readonly="@(input.Mode == VoucherReportMode.Detail)">@input.GroupBy</textarea>
+                <span class="text-danger small">@Error("GroupBy")</span>
+            </div>
+            <div class="mb-0">
+                <label for="settings-orderby" class="form-label small mb-1">Order by</label>
+                <textarea id="settings-orderby" name="Input.OrderBy" rows="3" class="form-control form-control-sm font-monospace">@input.OrderBy</textarea>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/report-settings.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,36 @@
+@model Manishee.Web.Controllers.ExtraFieldCell
+@using Manishee.Domain.Vouchers
+@* A line's extra field (fextraN) as Transaction Settings types it: Text (100), Multiline Text (1000), Number, Decimal, Date,
+   Masked Date, Combobox (fl_customdgvcomboboxvoucher); Readonly / Mandatory from its view. Name null = the "+ line"
+   template (data-name). *@
+@{
+    var c = Model.Column;
+    var css = (c.Mandatory ? " mandatory" : "") + (Model.Css is null ? "" : " " + Model.Css);
+    var ro = c.ReadOnly;
+    var value = Model.Value ?? "";
+}
+@switch (c.FieldType)
+{
+    case ExtraFieldType.Combobox:
+        <select id="@Model.Id" name="@Model.Name" data-name="@Model.DataName" class="form-select form-select-sm@(css)@(ro ? " pe-none" : "")" aria-label="@c.Caption" tabindex="@(ro ? "-1" : null)">
+            <option value="0"></option>
+            @foreach (var o in Model.Options)
+            {
+                <option value="@o.Id" selected="@(o.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) == value)">@o.Name</option>
+            }
+        </select>
+        break;
+    case ExtraFieldType.MultilineText:
+        <textarea id="@Model.Id" name="@Model.Name" data-name="@Model.DataName" rows="@(Model.Compact ? 1 : 2)" maxlength="1000" class="form-control form-control-sm@(Model.Compact ? " line-multiline" : "")@(css)" aria-label="@c.Caption" readonly="@ro">@value</textarea>
+        break;
+    case ExtraFieldType.Date or ExtraFieldType.MaskedDate:
+        <input id="@Model.Id" name="@Model.Name" data-name="@Model.DataName" value="@value" type="date" class="form-control form-control-sm@(css)" aria-label="@c.Caption" readonly="@ro" />
+        break;
+    case ExtraFieldType.Number or ExtraFieldType.Decimal:
+        <input id="@Model.Id" name="@Model.Name" data-name="@Model.DataName" value="@(value == "0" ? "" : value)" class="form-control form-control-sm text-end@(css)"
+               inputmode="@(c.FieldType == ExtraFieldType.Number ? "numeric" : "decimal")" aria-label="@c.Caption" readonly="@ro" />
+        break;
+    default:
+        <input id="@Model.Id" name="@Model.Name" data-name="@Model.DataName" value="@value" maxlength="100" class="form-control form-control-sm@(css)" aria-label="@c.Caption" readonly="@ro" />
+        break;
+}

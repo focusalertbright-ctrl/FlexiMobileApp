@@ -1,0 +1,140 @@
+@model Manishee.Web.Controllers.DashboardViewModel
+@using System.Globalization
+@using System.Text.Json
+@{
+    // Registers available on the web, by voucher type (for the statistics links).
+    var registers = new Dictionary<int, string> { [3000] = "SalesInvoice", [1] = "PurchaseBill", [101] = "SalesReturn", [3101] = "PurchaseReturn", [701] = "Receipt", [3701] = "Payment" };
+    var chartData = new
+    {
+        labels = Model.Months.Select(m => m.Label),
+        sales = Model.Months.Select(m => Math.Round(m.Sales, 2)),
+        purchase = Model.Months.Select(m => Math.Round(m.Purchase, 2)),
+        salesType = Model.SalesChartType,
+        salesPurchaseType = Model.SalesPurchaseChartType,
+        sales3D = Model.Sales3D,
+        salesPurchase3D = Model.SalesPurchase3D
+    };
+    var threeDTypes = Manishee.Data.Dashboard.DashboardRepository.ThreeDTypes;
+}
+
+@if (!Model.Enabled)
+{
+    <h1 class="h3 mb-3">Welcome to Manishee</h1>
+    <p class="text-muted">Use the menus above to open masters, vouchers and administration.</p>
+    <p class="small text-muted">The dashboard is switched off for your user ("Show dashboard" in the desktop user settings).</p>
+    return;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="h3 mb-0">Dashboard</h1>
+    <span class="text-muted small">Financial year @Model.FinancialYear</span>
+</div>
+
+<div class="row g-3 mb-3">
+    @foreach (var (id, title, chartType, chart, threeD) in new[] { ("chart-sales", "Sales Invoices by month", Model.SalesChartType, 1, Model.Sales3D), ("chart-salpur", "Sales vs Purchase by month", Model.SalesPurchaseChartType, 2, Model.SalesPurchase3D) })
+    {
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                    <span class="fw-semibold">@title</span>
+                    @if (Model.CanChangeCharts)
+                    {
+                        <form asp-action="ChartType" method="post" class="d-flex align-items-center gap-1">
+                            <input type="hidden" name="chart" value="@chart" />
+                            <label class="visually-hidden" for="type-@chart">Chart type</label>
+                            <select id="type-@chart" name="chartType" class="form-select form-select-sm" onchange="this.form.submit()">
+                                @foreach (var (name, label) in Manishee.Data.Dashboard.DashboardRepository.ChartTypeOptions)
+                                {
+                                    <option value="@name" selected="@(name == chartType)">@label</option>
+                                }
+                            </select>
+                            @* 3D look: column, bar, pie and doughnut types (the box is greyed for the others). *@
+                            @{ var supports3D = threeDTypes.Contains(chartType); }
+                            <div class="form-check form-switch mb-0 ms-1 text-nowrap" title="@(supports3D ? "Draw this chart in 3D" : "3D is for Column, Bar, Pie and Doughnut types")">
+                                <input type="checkbox" class="form-check-input" id="threeD-@chart" name="threeD" value="true" checked="@threeD" disabled="@(!supports3D)" onchange="this.form.submit()" />
+                                <label class="form-check-label small" for="threeD-@chart">3D</label>
+                            </div>
+                            @if (!supports3D && threeD)
+                            {
+                                @* Keep the saved choice while a flat type is shown, so 3D comes back with a 3D-capable type. *@
+                                <input type="hidden" name="threeD" value="true" />
+                            }
+                        </form>
+                    }
+                </div>
+                <div class="card-body">
+                    @if (Model.Months.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">No approved invoices or bills in this financial year.</p>
+                    }
+                    else
+                    {
+                        <div style="position:relative;height:280px"><canvas id="@id" aria-label="@title" role="img"></canvas></div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Voucher statistics</div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0 align-middle">
+                    <thead class="small"><tr><th>Voucher type</th><th class="text-center">Approved</th><th class="text-center">Suspended</th><th class="text-center">Total</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in Model.Stats)
+                        {
+                            <tr>
+                                <td>
+                                    @if (registers.TryGetValue(s.Type, out var controller))
+                                    {
+                                        <a asp-controller="@controller" asp-action="Index">@s.Name</a>
+                                    }
+                                    else
+                                    {
+                                        @s.Name
+                                    }
+                                </td>
+                                <td class="text-center">@s.Approved</td>
+                                <td class="text-center">@s.Suspended</td>
+                                <td class="text-center fw-semibold">@s.Total</td>
+                            </tr>
+                        }
+                        @if (Model.Stats.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-muted small">No vouchers in this financial year.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header bg-white fw-semibold">Reminders</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var r in Model.Reminders)
+                {
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between"><span class="fw-semibold">@r.Name</span><span class="small text-muted">@r.Date.ToString("dd-MM-yyyy")</span></div>
+                        @if (r.Description.Length > 0) { <div class="small text-muted">@r.Description</div> }
+                    </li>
+                }
+                @if (Model.Reminders.Count == 0)
+                {
+                    <li class="list-group-item text-muted small">No reminders due.</li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@if (Model.Months.Count > 0)
+{
+    <script src="~/lib/chart.js/chart.umd.min.js"></script>
+    <script id="dashboard-data" type="application/json">@Html.Raw(JsonSerializer.Serialize(chartData))</script>
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}

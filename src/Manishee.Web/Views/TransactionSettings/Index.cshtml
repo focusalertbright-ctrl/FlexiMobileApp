@@ -1,0 +1,543 @@
+@model Manishee.Web.Controllers.TransactionSettingsViewModel
+@using Manishee.Domain.Vouchers
+@using Manishee.Services.Settings
+@using Manishee.Data.Settings
+@{
+    // frm_salesinvoice_transactionsettings: Voucher Type, then two tabs saved apart (each has its own Update, as on the desktop).
+    var s = Model.Settings;
+    var k = s?.Kind;
+    var h = s?.Header;
+    var v = s?.Voucher;
+    var l = Model.Lookups;
+    var max = TransactionSettingsService.MaxText;
+    string Error(string key) => ViewData.ModelState.TryGetValue(key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : "";
+    string AccountText(int id) => id > 0 ? l?.Accounts.FirstOrDefault(a => a.Id == id)?.Name ?? "" : "";
+    // Debit / credit default: an account group or an account (the box's text marks a group).
+    string ChoiceText(TransactionChoice c) => c.IsGroup ? $"{c.Name} [Group]" : c.Name;
+    string AccountChoiceText(int id) => id > 0 && l?.AccountChoices.FirstOrDefault(a => a.Id == id) is { } c ? ChoiceText(c) : "";
+}
+
+@functions {
+    private static Microsoft.AspNetCore.Html.IHtmlContent Options(IReadOnlyList<string> items, string? selected)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var i in items)
+            sb.Append($"<option{(i == selected ? " selected" : "")}>{System.Net.WebUtility.HtmlEncode(i)}</option>");
+        return new Microsoft.AspNetCore.Html.HtmlString(sb.ToString());
+    }
+
+    /// <summary>A View list stored as its index.</summary>
+    private static Microsoft.AspNetCore.Html.IHtmlContent IndexOptions(IReadOnlyList<string> items, int selected)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < items.Count; i++)
+            sb.Append($"<option value=\"{i}\"{(i == selected ? " selected" : "")}>{System.Net.WebUtility.HtmlEncode(items[i])}</option>");
+        return new Microsoft.AspNetCore.Html.HtmlString(sb.ToString());
+    }
+
+    private static Microsoft.AspNetCore.Html.IHtmlContent Lookup(IReadOnlyList<Manishee.Domain.Masters.LookupItem> items, int selected)
+    {
+        var sb = new System.Text.StringBuilder("<option value=\"0\"></option>");
+        foreach (var i in items)
+            sb.Append($"<option value=\"{i.Id}\"{(i.Id == selected ? " selected" : "")}>{System.Net.WebUtility.HtmlEncode(i.Name)}</option>");
+        return new Microsoft.AspNetCore.Html.HtmlString(sb.ToString());
+    }
+
+    /// <summary>
+    /// Cost center / warehouse default (LoadcostcenterSITS / LoadWarehouseSITS): the groups and the records. A group: the
+    /// voucher lists everything under it. A record: the voucher lists its group's records with this one selected.
+    /// </summary>
+    private static Microsoft.AspNetCore.Html.IHtmlContent ChainOptions(IReadOnlyList<TransactionChoice> items, int selected)
+    {
+        var sb = new System.Text.StringBuilder("<option value=\"0\">(all)</option>");
+        foreach (var (label, isGroup) in new[] { ("Groups - list everything under the group", true), ("Records - list the record's group, this one selected", false) })
+        {
+            sb.Append($"<optgroup label=\"{label}\">");
+            foreach (var i in items.Where(i => i.IsGroup == isGroup))
+                sb.Append($"<option value=\"{i.Id}\"{(i.Id == selected ? " selected" : "")}>{System.Net.WebUtility.HtmlEncode(i.Name)}{(isGroup ? " [Group]" : "")}</option>");
+            sb.Append("</optgroup>");
+        }
+        return new Microsoft.AspNetCore.Html.HtmlString(sb.ToString());
+    }
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("TransactionSettings")" />Transaction Settings</h1>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+</div>
+
+<form method="get" asp-action="Index" class="row g-2 align-items-end mb-3">
+    <div class="col-md-5 col-lg-4">
+        <label for="ts-type" class="form-label">Voucher Type</label>
+        <select id="ts-type" name="type" class="form-select" onchange="this.form.requestSubmit()">
+            <option value="0">-- Select --</option>
+            @foreach (var t in Model.VoucherTypes)
+            {
+                <option value="@t.Id" selected="@(t.Id == Model.VoucherType)">@t.Name</option>
+            }
+        </select>
+    </div>
+    <noscript><div class="col-auto"><button type="submit" class="btn btn-outline-secondary">Show</button></div></noscript>
+</form>
+
+@if (s is null || h is null || v is null || k is null || l is null)
+{
+    <p class="text-muted">Choose a voucher type.</p>
+    return;
+}
+
+@if (Model.NodesWorking)
+{
+    <div class="alert alert-warning" role="alert">Some node are working,Please close the node. Settings cannot be updated while desktop nodes are connected.</div>
+}
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+@* One account list for every account box (thousands of accounts: typed to search, not a dropdown per row). *@
+<datalist id="ts-accounts">
+    @foreach (var a in l.Accounts)
+    {
+        <option value="@a.Name" data-id="@a.Id"></option>
+    }
+</datalist>
+@* The debit / credit defaults: account groups ("[Group]": the voucher lists every account under it) and accounts (the
+   voucher lists the account's group with this account selected) - cmb_debitdef / cmb_creditdef. *@
+<datalist id="ts-account-choices">
+    @foreach (var a in l.AccountChoices)
+    {
+        <option value="@ChoiceText(a)" data-id="@a.Id"></option>
+    }
+</datalist>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation"><button class="nav-link @(Model.Tab == "header" ? "active" : "")" data-bs-toggle="tab" data-bs-target="#tab-header" type="button" role="tab">Header Custom Settings</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link @(Model.Tab == "voucher" ? "active" : "")" data-bs-toggle="tab" data-bs-target="#tab-voucher" type="button" role="tab">Voucher Settings</button></li>
+</ul>
+
+<div class="tab-content">
+    @* ---------------- Header Custom Settings ---------------- *@
+    <div class="tab-pane fade @(Model.Tab == "header" ? "show active" : "")" id="tab-header" role="tabpanel">
+        <form method="post" asp-action="Header" asp-route-type="@s.VoucherType">
+            <div class="row g-3 align-items-end mb-3">
+                <div class="col-auto">
+                    <div class="form-check form-switch mb-2">
+                        <input id="ts-enable" name="Header.Enabled" type="checkbox" value="true" class="form-check-input" checked="@h.Enabled" />
+                        <label for="ts-enable" class="form-check-label">Enable</label>
+                    </div>
+                </div>
+                <div class="col-md-5 col-lg-4">
+                    <label for="ts-title" class="form-label">Transaction Title *</label>
+                    <input id="ts-title" name="Header.Title" value="@h.Title" maxlength="@max" class="form-control mandatory" readonly="@(!h.Enabled)" data-saved="@h.Title" />
+                    <span class="text-danger small">@Error("Header.Title")</span>
+                </div>
+                <div class="col-auto ms-auto">
+                    <button type="submit" class="btn btn-primary" disabled="@Model.NodesWorking">Update</button>
+                </div>
+            </div>
+
+            <h2 class="h6">Additional Field Customization</h2>
+            <div class="table-responsive ts-grid">
+                <table class="table table-sm align-middle" aria-label="Header custom fields">
+                    <thead class="table-light"><tr><th class="small">SNo</th><th class="small">Field</th><th class="small">Field Name</th><th class="small">Field Type</th><th class="small">Field View</th><th></th></tr></thead>
+                    <tbody>
+                        @for (var i = 0; i < h.Custom.Count; i++)
+                        {
+                            var f = h.Custom[i];
+                            <tr>
+                                <td class="text-muted">@(i + 1)</td>
+                                <td class="text-muted small">fcustom@(i + 1)</td>
+                                <td><input name="Header.Custom[@i].Name" value="@f.Name" maxlength="@max" class="form-control form-control-sm" aria-label="Field name @(i + 1)" /><span class="text-danger small">@Error($"Header.Custom[{i}].Name")</span></td>
+                                <td><select name="Header.Custom[@i].Type" class="form-select form-select-sm" aria-label="Field type @(i + 1)">@Options(TransactionSettingsOptions.FieldTypes, f.Type)</select><span class="text-danger small">@Error($"Header.Custom[{i}].Type")</span></td>
+                                <td><select name="Header.Custom[@i].View" class="form-select form-select-sm" aria-label="Field view @(i + 1)">@Options(TransactionSettingsOptions.FieldViews, f.View)</select></td>
+                                <td>
+                                    @if (f.Type == "Combobox" && !string.IsNullOrWhiteSpace(f.Name))
+                                    {
+                                        <a asp-action="Values" asp-route-type="@s.VoucherType" asp-route-body="false" asp-route-column="@(i + 1)" class="btn btn-sm btn-outline-secondary">Values</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <h2 class="h6 mt-3">Attachments</h2>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle" aria-label="Attachments">
+                    <thead class="table-light"><tr><th class="small">SNo</th><th class="small">Field</th><th class="small">Field Name</th><th class="small">Field View</th></tr></thead>
+                    <tbody>
+                        @for (var i = 0; i < h.Attachments.Count; i++)
+                        {
+                            var f = h.Attachments[i];
+                            <tr>
+                                <td class="text-muted">@(i + 1)</td>
+                                <td class="text-muted small">fimage@(i + 1)</td>
+                                <td><input name="Header.Attachments[@i].Name" value="@f.Name" maxlength="@max" class="form-control form-control-sm" aria-label="Attachment name @(i + 1)" /><span class="text-danger small">@Error($"Header.Attachments[{i}].Name")</span></td>
+                                <td><select name="Header.Attachments[@i].View" class="form-select form-select-sm" aria-label="Attachment view @(i + 1)">@Options(TransactionSettingsOptions.FieldViews, f.View)</select></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-3">
+                <label for="ts-declaration" class="form-label">Declaration</label>
+                <textarea id="ts-declaration" name="Header.Declaration" rows="4" maxlength="@TransactionSettingsService.MaxDeclaration" class="form-control">@h.Declaration</textarea>
+                <span class="text-danger small">@Error("Header.Declaration")</span>
+            </div>
+        </form>
+    </div>
+
+    @* ---------------- Voucher Settings ---------------- *@
+    <div class="tab-pane fade @(Model.Tab == "voucher" ? "show active" : "")" id="tab-voucher" role="tabpanel">
+        <form method="post" asp-action="Voucher" asp-route-type="@s.VoucherType" id="ts-voucher-form">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                @if (s.BodyFromDefaults)
+                {
+                    <div class="small text-muted">This voucher has no column settings yet: the desktop's defaults for it are shown. Update saves them.</div>
+                }
+                else
+                {
+                    <div></div>
+                }
+                <button type="submit" class="btn btn-primary" disabled="@Model.NodesWorking">Update</button>
+            </div>
+
+            @* Header fields: label, Default, View (the stored value of a View is its place in the list). *@
+            <div class="table-responsive">
+                <table class="table table-sm align-middle ts-header-fields" aria-label="Header fields">
+                    <thead class="table-light"><tr><th class="small">Field</th><th class="small">Default</th><th class="small">View</th></tr></thead>
+                    <tbody>
+                        <tr>
+                            <td>@k.DebitLabel</td>
+                            <td>
+                                <input class="form-control form-control-sm" list="ts-account-choices" value="@AccountChoiceText(v.DebitDefault)" data-account-for="ts-debit" aria-label="@k.DebitLabel default (a group or an account)" placeholder="(all) - type a group or an account" autocomplete="off" />
+                                <input type="hidden" id="ts-debit" name="Voucher.DebitDefault" value="@v.DebitDefault" />
+                            </td>
+                            <td><select name="Voucher.DebitView" class="form-select form-select-sm" aria-label="@k.DebitLabel view">@IndexOptions(TransactionSettingsOptions.AccountViews, v.DebitView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>@k.CreditLabel</td>
+                            <td>
+                                <input class="form-control form-control-sm" list="ts-account-choices" value="@AccountChoiceText(v.CreditDefault)" data-account-for="ts-credit" aria-label="@k.CreditLabel default (a group or an account)" placeholder="(all) - type a group or an account" autocomplete="off" />
+                                <input type="hidden" id="ts-credit" name="Voucher.CreditDefault" value="@v.CreditDefault" />
+                            </td>
+                            <td><select name="Voucher.CreditView" class="form-select form-select-sm" aria-label="@k.CreditLabel view">@IndexOptions(TransactionSettingsOptions.AccountViews, v.CreditView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>CostCenter</td>
+                            <td><select name="Voucher.CostCenterDefault" class="form-select form-select-sm" aria-label="Cost center default">@ChainOptions(l.CostCenterChoices, v.CostCenterDefault)</select></td>
+                            <td><select name="Voucher.CostCenterView" class="form-select form-select-sm" aria-label="Cost center view">@IndexOptions(TransactionSettingsOptions.PlaceViews, v.CostCenterView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>Warehouse</td>
+                            <td><select name="Voucher.WarehouseDefault" class="form-select form-select-sm" aria-label="Warehouse default">@ChainOptions(l.WarehouseChoices, v.WarehouseDefault)</select></td>
+                            <td><select name="Voucher.WarehouseView" class="form-select form-select-sm" aria-label="Warehouse view">@IndexOptions(TransactionSettingsOptions.PlaceViews, v.WarehouseView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>PaymentTerms</td>
+                            <td><select name="Voucher.PaymentTermsDefault" class="form-select form-select-sm" aria-label="Payment terms default">@Lookup(l.PaymentTerms, v.PaymentTermsDefault)</select></td>
+                            <td><select name="Voucher.PaymentTermsView" class="form-select form-select-sm" aria-label="Payment terms view">@IndexOptions(TransactionSettingsOptions.NormalReadonly, v.PaymentTermsView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>Currency</td>
+                            <td><select name="Voucher.CurrencyDefault" class="form-select form-select-sm" aria-label="Currency default">@Lookup(l.Currencies, v.CurrencyDefault)</select></td>
+                            <td><select name="Voucher.CurrencyView" class="form-select form-select-sm" aria-label="Currency view">@IndexOptions(TransactionSettingsOptions.NormalReadonly, v.CurrencyView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>PlaceOfSupply</td>
+                            <td><select name="Voucher.PlaceOfSupplyDefault" class="form-select form-select-sm" aria-label="Place of supply default">@Lookup(l.States, v.PlaceOfSupplyDefault)</select></td>
+                            <td><select name="Voucher.PlaceOfSupplyView" class="form-select form-select-sm" aria-label="Place of supply view">@IndexOptions(TransactionSettingsOptions.NormalReadonly, v.PlaceOfSupplyView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>Shipto</td>
+                            <td><div class="form-check"><input id="ts-shipto" name="Voucher.ShipTo" type="checkbox" value="true" class="form-check-input" checked="@v.ShipTo" /><label for="ts-shipto" class="form-check-label">Add Shipto</label></div></td>
+                            <td><select name="Voucher.ShipToView" class="form-select form-select-sm" aria-label="Ship to view">@IndexOptions(TransactionSettingsOptions.NormalReadonly, v.ShipToView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>@k.OrderNoLabel</td><td></td>
+                            <td><select name="Voucher.CustomerOrderNoView" class="form-select form-select-sm" aria-label="@k.OrderNoLabel view">@IndexOptions(TransactionSettingsOptions.OrderNoViews, v.CustomerOrderNoView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>@k.OrderDateLabel</td><td></td>
+                            <td><select name="Voucher.OrderDateView" class="form-select form-select-sm" aria-label="@k.OrderDateLabel view">@IndexOptions(TransactionSettingsOptions.NormalReadonly, v.OrderDateView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>@k.DateLabel</td><td></td>
+                            <td><select name="Voucher.InvoiceDateView" class="form-select form-select-sm" aria-label="@k.DateLabel view">@IndexOptions(TransactionSettingsOptions.NormalReadonly, v.InvoiceDateView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>@k.NumberLabel</td><td></td>
+                            <td><select name="Voucher.InvoiceNoView" class="form-select form-select-sm" aria-label="@k.NumberLabel view">@IndexOptions(TransactionSettingsOptions.NormalReadonly, v.InvoiceNoView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>Update Stock</td>
+                            <td><div class="form-check"><input id="ts-stock" name="Voucher.UpdateStock" type="checkbox" value="true" class="form-check-input" checked="@v.UpdateStock" /><label for="ts-stock" class="form-check-label">Update Stock</label></div></td>
+                            <td><select name="Voucher.UpdateStockView" class="form-select form-select-sm" aria-label="Update stock view">@IndexOptions(TransactionSettingsOptions.NormalHidden, v.UpdateStockView)</select></td>
+                        </tr>
+                        <tr>
+                            <td>Make Receipt</td>
+                            <td><div class="form-check"><input id="ts-receipt" name="Voucher.MakeReceipt" type="checkbox" value="true" class="form-check-input" checked="@v.MakeReceipt" /><label for="ts-receipt" class="form-check-label">Make Receipt</label></div></td>
+                            <td><select name="Voucher.MakeReceiptView" class="form-select form-select-sm" aria-label="Make receipt view">@IndexOptions(TransactionSettingsOptions.NormalHidden, v.MakeReceiptView)</select></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="row g-3 align-items-end mb-3">
+                <div class="col-auto">
+                    <div class="form-check"><input id="ts-finance" name="Voucher.UpdateFinance" type="checkbox" value="true" class="form-check-input" checked="@v.UpdateFinance" /><label for="ts-finance" class="form-check-label">Update Finance</label></div>
+                </div>
+                <div class="col-auto">
+                    <div class="form-check"><input id="ts-roff" name="Voucher.RoundOff" type="checkbox" value="true" class="form-check-input" checked="@v.RoundOff" /><label for="ts-roff" class="form-check-label">Round Off</label></div>
+                </div>
+                <div class="col-md-4 col-lg-3">
+                    <label class="form-label small" for="ts-roff-account-text">Round Off Account</label>
+                    <input id="ts-roff-account-text" class="form-control form-control-sm" list="ts-accounts" value="@AccountText(v.RoundOffAccount)" data-account-for="ts-roff-account" autocomplete="off" />
+                    <input type="hidden" id="ts-roff-account" name="Voucher.RoundOffAccount" value="@v.RoundOffAccount" />
+                </div>
+                <div class="col-md-5 col-lg-4">
+                    <label class="form-label small" for="ts-stockvalue">Stock Value *</label>
+                    <div class="input-group input-group-sm">
+                        <input id="ts-stockvalue" name="Voucher.StockValue" value="@v.StockValue" class="form-control mandatory" readonly />
+                        <button type="button" class="btn btn-outline-secondary" data-formula-for="ts-stockvalue" data-formula-label="Stock Value">Formula</button>
+                    </div>
+                    <span class="text-danger small">@Error("Voucher.StockValue")</span>
+                </div>
+                @if (k.ShowsProductPick)
+                {
+                    <div class="col-auto">
+                        <span class="form-label small d-block">Barcode Settings</span>
+                        @for (var i = 0; i < TransactionSettingsOptions.ProductPick.Count; i++)
+                        {
+                            <div class="form-check form-check-inline">
+                                <input id="ts-pick-@i" name="Voucher.ProductPick" type="radio" value="@i" class="form-check-input" checked="@(v.ProductPick == i)" />
+                                <label for="ts-pick-@i" class="form-check-label">@TransactionSettingsOptions.ProductPick[i]</label>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <input type="hidden" name="Voucher.ProductPick" value="@v.ProductPick" />
+                }
+            </div>
+
+            <h2 class="h6">Body Columns</h2>
+            <p class="small text-muted mb-1">Up / Down change a column's place. Grey boxes cannot be changed for that column.</p>
+            <div class="table-responsive ts-grid ts-body-grid">
+                <table class="table table-sm align-middle mb-0" id="ts-body" aria-label="Body columns">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="small">SNo</th><th></th><th class="small">Field Name</th><th class="small">DB Name</th><th class="small">PreLoad</th><th class="small">View</th>
+                            <th class="small">Index</th><th class="small">Formula</th><th class="small">FormulaType</th><th class="small">AddToNet</th><th class="small">Roff</th>
+                            <th class="small">PostAccount</th><th class="small">FieldType</th><th class="small">Width</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < v.Body.Count; i++)
+                        {
+                            var r = v.Body[i];
+                            var e = BodyColumnSettings.Editable(r.DbName);
+                            var p = $"Voucher.Body[{i}].";
+                            <tr data-body-row>
+                                <td class="text-muted small" data-sno>@i</td>
+                                <td class="text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-move="-1" title="Up" aria-label="Move @r.DbName up">▲</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" data-move="1" title="Down" aria-label="Move @r.DbName down">▼</button>
+                                </td>
+                                <td><input name="@(p)FieldName" data-field="FieldName" value="@r.FieldName" class="form-control form-control-sm" aria-label="Field name of @r.DbName" /></td>
+                                <td class="small text-nowrap">@r.DbName<input type="hidden" name="@(p)DbName" data-field="DbName" value="@r.DbName" /></td>
+                                <td><input name="@(p)Preload" data-field="Preload" value="@r.Preload" maxlength="@TransactionSettingsService.MaxPreload" class="form-control form-control-sm" readonly="@(!e.Preload)" aria-label="Preload of @r.DbName" /><span class="text-danger small">@Error($"Voucher.Body[{i}].Preload")</span></td>
+                                <td><select name="@(p)View" data-field="View" class="form-select form-select-sm" aria-label="View of @r.DbName">@Options(TransactionSettingsOptions.BodyViews, r.View)</select></td>
+                                <td><input name="@(p)Index" data-field="Index" value="@r.Index" inputmode="numeric" class="form-control form-control-sm ts-index" aria-label="Index of @r.DbName" /><span class="text-danger small">@Error($"Voucher.Body[{i}].Index")</span></td>
+                                <td>
+                                    <div class="input-group input-group-sm flex-nowrap">
+                                        <input id="ts-f-@i" name="@(p)Formula" data-field="Formula" value="@r.Formula" class="form-control" readonly aria-label="Formula of @r.DbName" />
+                                        @if (e.Formula)
+                                        {
+                                            <button type="button" class="btn btn-outline-secondary" data-formula-for="ts-f-@i" data-formula-label="@r.FieldName">ƒ</button>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <select name="@(p)FormulaType" data-field="FormulaType" class="form-select form-select-sm" disabled="@(!e.Formula)" aria-label="Formula type of @r.DbName">@Options(TransactionSettingsOptions.FormulaTypes, r.FormulaType)</select>
+                                    @if (!e.Formula) { <input type="hidden" name="@(p)FormulaType" data-field="FormulaType" value="@r.FormulaType" /> }
+                                </td>
+                                <td>
+                                    <select name="@(p)AddToNet" data-field="AddToNet" class="form-select form-select-sm" disabled="@(!e.AddToNet)" aria-label="Add to net of @r.DbName">@Options(TransactionSettingsOptions.YesNo, r.AddToNet)</select>
+                                    @if (!e.AddToNet) { <input type="hidden" name="@(p)AddToNet" data-field="AddToNet" value="@r.AddToNet" /> }
+                                </td>
+                                <td><input name="@(p)Roff" data-field="Roff" value="@r.Roff" class="form-control form-control-sm" aria-label="Roff of @r.DbName" /></td>
+                                <td>
+                                    @if (e.PostAccount)
+                                    {
+                                        <input class="form-control form-control-sm" list="ts-accounts" value="@AccountText(r.PostAccount)" data-account-for="ts-pa-@i" autocomplete="off" aria-label="Post account of @r.DbName" />
+                                    }
+                                    <input type="hidden" id="ts-pa-@i" name="@(p)PostAccount" data-field="PostAccount" value="@r.PostAccount" />
+                                </td>
+                                <td>
+                                    @if (e.FieldType)
+                                    {
+                                        <select name="@(p)FieldType" data-field="FieldType" class="form-select form-select-sm" aria-label="Field type of @r.DbName">@Options(TransactionSettingsOptions.FieldTypes, r.FieldType)</select>
+                                        <span class="text-danger small">@Error($"Voucher.Body[{i}].FieldType")</span>
+                                    }
+                                    else
+                                    {
+                                        <input type="hidden" name="@(p)FieldType" data-field="FieldType" value="@r.FieldType" />
+                                    }
+                                </td>
+                                <td><select name="@(p)Width" data-field="Width" class="form-select form-select-sm" aria-label="Width of @r.DbName">@Options(TransactionSettingsOptions.Widths, r.Width)</select></td>
+                                <td>
+                                    @if (e.FieldType && r.FieldType == "Combobox" && !s.BodyFromDefaults)
+                                    {
+                                        <a asp-action="Values" asp-route-type="@s.VoucherType" asp-route-body="true" asp-route-column="@(i + 1)" class="btn btn-sm btn-outline-secondary">Values</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <h2 class="h6 mt-3">Footer</h2>
+            <div class="table-responsive ts-grid">
+                <table class="table table-sm align-middle" aria-label="Footer inputs">
+                    <thead class="table-light">
+                        <tr><th class="small">SNo</th><th class="small">Field Name</th><th class="small">DBname</th><th class="small">Field Type</th><th class="small">Field View</th><th class="small">AccountPosting</th><th class="small">AddToNet</th><th class="small">Roff</th><th class="small">Preload</th><th class="small">Formula</th><th class="small">FormulaType</th></tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < v.Footer.Count; i++)
+                        {
+                            var f = v.Footer[i];
+                            var p = $"Voucher.Footer[{i}].";
+                            var footerViews = TransactionSettingsOptions.FieldViews.Contains(f.View) ? TransactionSettingsOptions.FieldViews : [.. TransactionSettingsOptions.FieldViews, f.View];
+                            <tr>
+                                <td class="text-muted small">@(i + 1)</td>
+                                <td><input name="@(p)Text" value="@f.Text" class="form-control form-control-sm" aria-label="Footer field name @(i + 1)" /></td>
+                                <td class="small">@f.DbName</td>
+                                <td class="small">@f.Type</td>
+                                <td><select name="@(p)View" class="form-select form-select-sm" aria-label="Footer view @(i + 1)">@Options(footerViews, f.View)</select></td>
+                                <td>
+                                    <input class="form-control form-control-sm" list="ts-accounts" value="@AccountText(f.AccountPosting)" data-account-for="ts-fa-@i" autocomplete="off" aria-label="Footer account posting @(i + 1)" />
+                                    <input type="hidden" id="ts-fa-@i" name="@(p)AccountPosting" value="@f.AccountPosting" />
+                                </td>
+                                <td><select name="@(p)AddToNet" class="form-select form-select-sm" aria-label="Footer add to net @(i + 1)">@Options(TransactionSettingsOptions.YesNo, f.AddToNet)</select></td>
+                                <td><input name="@(p)Roff" value="@f.Roff" class="form-control form-control-sm" aria-label="Footer roff @(i + 1)" /></td>
+                                <td><input name="@(p)Preload" value="@f.Preload" class="form-control form-control-sm" aria-label="Footer preload @(i + 1)" /></td>
+                                <td>
+                                    <div class="input-group input-group-sm flex-nowrap">
+                                        <input id="ts-ff-@i" name="@(p)Formula" value="@f.Formula" class="form-control" readonly aria-label="Footer formula @(i + 1)" />
+                                        <button type="button" class="btn btn-outline-secondary" data-formula-for="ts-ff-@i" data-formula-label="@(string.IsNullOrEmpty(f.Text) ? f.DbName : f.Text)">ƒ</button>
+                                    </div>
+                                </td>
+                                <td><select name="@(p)FormulaType" class="form-select form-select-sm" aria-label="Footer formula type @(i + 1)">@Options(TransactionSettingsOptions.FormulaTypes, f.FormulaType)</select></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    </div>
+</div>
+
+@* pnl_formula: the amounts a formula adds up, and Minus. *@
+<div class="modal fade" id="ts-formula" tabindex="-1" aria-labelledby="ts-formula-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="ts-formula-title">Formula: <span id="ts-formula-name"></span></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-check mb-2">
+                    <input id="ts-term-minus" type="checkbox" class="form-check-input" />
+                    <label for="ts-term-minus" class="form-check-label fw-semibold">Minus</label>
+                </div>
+                <div class="row row-cols-2 row-cols-md-4 g-1" id="ts-terms">
+                    @foreach (var (column, label) in TransactionSettingsOptions.FormulaTerms)
+                    {
+                        <div class="col">
+                            <div class="form-check">
+                                <input id="ts-term-@column" type="checkbox" class="form-check-input" value="@column" />
+                                <label for="ts-term-@column" class="form-check-label small">@label</label>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" id="ts-formula-clear">Clear</button>
+                <button type="button" class="btn btn-primary" id="ts-formula-ok">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            // Enable: the title is typed only when enabled (the saved title comes back when switched on again).
+            const enable = document.getElementById("ts-enable"), title = document.getElementById("ts-title");
+            enable?.addEventListener("change", () => {
+                title.readOnly = !enable.checked;
+                title.value = enable.checked ? (title.value || title.dataset.saved || "") : "";
+            });
+
+            // Account boxes: the typed / chosen name sets the hidden id (0 when it matches no account).
+            // (Each box reads its own list: the debit / credit defaults offer groups too.)
+            const lists = {};
+            const listOf = id => lists[id] ??= new Map([...document.querySelectorAll(`#${id} option`)].map(o => [o.value, o.dataset.id]));
+            document.querySelectorAll("[data-account-for]").forEach(box => box.addEventListener("change", () => {
+                const accounts = listOf(box.getAttribute("list"));
+                const target = document.getElementById(box.dataset.accountFor);
+                target.value = box.value.trim() === "" ? "0" : (accounts.get(box.value) ?? target.value);
+                box.classList.toggle("is-invalid", box.value.trim() !== "" && !accounts.has(box.value));
+            }));
+
+            // Body rows: Up / Down swap a row with its neighbour; names and SNo follow the new order.
+            const body = document.querySelector("#ts-body tbody");
+            const renumber = () => body?.querySelectorAll("tr[data-body-row]").forEach((tr, i) => {
+                tr.querySelector("[data-sno]").textContent = i;
+                tr.querySelectorAll("[data-field]").forEach(el => el.name = `Voucher.Body[${i}].${el.dataset.field}`);
+            });
+            body?.addEventListener("click", e => {
+                const button = e.target.closest("[data-move]");
+                if (!button) return;
+                const row = button.closest("tr");
+                const other = button.dataset.move === "-1" ? row.previousElementSibling : row.nextElementSibling;
+                if (!other) return;
+                if (button.dataset.move === "-1") other.before(row); else other.after(row);
+                renumber();
+                button.focus();
+            });
+            // Index: digits only (FormatIntegerDgv).
+            body?.addEventListener("input", e => { if (e.target.classList.contains("ts-index")) e.target.value = e.target.value.replace(/\D/g, ""); });
+
+            // Formula panel: the order of the choices is the order of the formula.
+            const modalEl = document.getElementById("ts-formula");
+            const modal = new bootstrap.Modal(modalEl);
+            const terms = [...document.querySelectorAll("#ts-terms input")];
+            const minus = document.getElementById("ts-term-minus");
+            let target = null;
+            document.addEventListener("click", e => {
+                const button = e.target.closest("[data-formula-for]");
+                if (!button) return;
+                target = document.getElementById(button.dataset.formulaFor);
+                document.getElementById("ts-formula-name").textContent = button.dataset.formulaLabel || "";
+                let f = target.value.trim();
+                minus.checked = f.startsWith("-");
+                if (minus.checked) f = f.substring(1);
+                const parts = (f + "+");
+                // An empty formula starts with Gross ticked (LoadFormulaPanel).
+                terms.forEach(t => t.checked = f === "" ? t.value === "fgross" : parts.includes(t.value + "+"));
+                modal.show();
+            });
+            document.getElementById("ts-formula-clear").addEventListener("click", () => { terms.forEach(t => t.checked = false); minus.checked = false; });
+            document.getElementById("ts-formula-ok").addEventListener("click", () => {
+                const chosen = terms.filter(t => t.checked).map(t => t.value).join("+");
+                if (target) target.value = chosen === "" ? "" : (minus.checked ? "-" : "") + chosen;
+                modal.hide();
+            });
+        })();
+    </script>
+}

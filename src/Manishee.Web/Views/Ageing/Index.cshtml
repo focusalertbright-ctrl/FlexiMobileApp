@@ -1,0 +1,188 @@
+@model Manishee.Web.Controllers.AgeingReportViewModel
+@using Manishee.Domain.Reports
+@{
+    var report = Model.Report;
+    var r = report.Result;
+    var side = report.Side.ToString();
+    var partyLabel = AgeingReports.PartyLabel(report.Side);
+    var partyName = Model.Parties.FirstOrDefault(p => p.Id == report.PartyId)?.Name;
+    var rangeParam = Context.Request.Query["range"].ToString();
+    // The desktop opens on "Date range" (from the start of the financial year to today).
+    var range = Manishee.Web.Infrastructure.ReportPeriods.IsKnown(rangeParam) ? rangeParam : "range";
+    var query = new Dictionary<string, string?>
+    {
+        ["party"] = report.PartyId.ToString(), ["from"] = report.From.ToString("yyyy-MM-dd"), ["to"] = report.To.ToString("yyyy-MM-dd"), ["range"] = range
+    };
+    // Opened from another level (a summary row): "back" returns to it (local addresses only).
+    var backParam = Context.Request.Query["back"].ToString();
+    var back = Url.IsLocalUrl(backParam) ? backParam : null;
+    if (back is not null)
+        query["back"] = back;
+    string ViewUrl(AgeingView view, IDictionary<string, string?> q) =>
+        Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Content($"~/Reports/Ageing/{side}/{view}"), q);
+    string ExportUrl(string format) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Content($"~/Reports/Ageing/{side}/{report.View}/Export"),
+        new Dictionary<string, string?>(query) { ["format"] = format });
+    // Every row on one page: no paging and no per-page totals, only the overall Total row at the end.
+    var rows = r.Rows.Select((row, i) => (row, bill: report.RowBills[i])).ToList();
+    var here = Context.Request.Path + Context.Request.QueryString;
+    // Double-click: a bill opens its voucher (as the desktop's frm_salinv), when the web has that voucher type and the
+    // user may view it; a summary row (or a sub total) opens that party's bills.
+    (string Url, string Hint)? Drill(Manishee.Domain.Reports.VoucherReportRow row, AgeingBill? bill)
+    {
+        if (bill is not null)
+        {
+            var type = Manishee.Web.Controllers.ReportsController.Types.FirstOrDefault(t => t.Index == bill.VoucherIndex);
+            if (type is null || bill.HeaderId <= 0 || !CurrentUser.HasRight(type.RightsItem, "view"))
+                return null;
+            var edit = CurrentUser.HasRight(type.RightsItem, "edit");
+            return (Url.Action(edit ? "Edit" : "Details", type.Controller, new { id = bill.HeaderId, returnUrl = here })!,
+                edit ? "Double-click to open the voucher entry" : "Double-click to open the voucher");
+        }
+        if (report.View == AgeingView.Summary && row.Group is { MasterId: > 0 } g)
+            return (ViewUrl(AgeingView.BillWise, new Dictionary<string, string?>(query) { ["party"] = g.MasterId.ToString(), ["back"] = here }),
+                "Double-click to see its bills");
+        return null;
+    }
+}
+
+@* Printed copy only: the company, and who printed it and when (the time is set as the page prints). *@
+<div class="d-none d-print-flex justify-content-between align-items-baseline border-bottom mb-2 pb-1">
+    <span class="fw-bold fs-5">@(User.FindFirst(Manishee.Web.Infrastructure.ManisheeClaims.CompanyName)?.Value)</span>
+    <span class="small text-muted">Printed by @User.Identity?.Name on <span id="printed-at">@DateTime.Now.ToString("dd-MM-yyyy hh:mm tt", System.Globalization.CultureInfo.InvariantCulture)</span></span>
+</div>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <div>
+        <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="side" />@report.Title</h1>
+        <div class="text-muted small">@(partyName ?? "No " + partyLabel.ToLowerInvariant() + " selected") · @report.From.ToString("dd-MM-yyyy") to @report.To.ToString("dd-MM-yyyy") · @r.Rows.Count row(s)</div>
+    </div>
+    <div class="d-flex gap-2 d-print-none">
+        @if (back is not null)
+        {
+            <a href="@back" class="btn btn-sm btn-outline-primary btn-with-icon" title="Back to the report this was opened from">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Back)Back</a>
+        }
+        <button type="button" id="toggle-filters" class="btn btn-sm btn-outline-secondary btn-icon" data-bs-toggle="collapse" data-bs-target="#report-filters"
+                aria-expanded="true" aria-controls="report-filters" title="Hide filters" aria-label="Hide filters">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Filter)</button>
+        @if (report.PartyId > 0)
+        {
+            <div class="dropdown">
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-icon dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                        title="Export" aria-label="Export">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Export)</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="@ExportUrl("xlsx")" data-download>Excel (.xlsx)</a></li>
+                    <li><a class="dropdown-item" href="@ExportUrl("pdf")" data-download>PDF</a></li>
+                    <li><a class="dropdown-item" href="@ExportUrl("csv")" data-download>CSV</a></li>
+                </ul>
+            </div>
+        }
+        <button type="button" class="btn btn-sm btn-outline-secondary btn-icon" onclick="window.print()" title="Print" aria-label="Print">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Print)</button>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-secondary btn-with-icon" title="Close the report">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Cancel)Close</a>
+    </div>
+</div>
+
+<div id="report-filters" class="collapse show d-print-none">
+<script>try { if (localStorage.getItem("manishee.reportFilters") === "hidden") { document.getElementById("report-filters").classList.remove("show"); document.body.classList.add("report-filters-hidden"); } } catch { }</script>
+<form method="get" action="@Url.Content($"~/Reports/Ageing/{side}/{report.View}")" class="report-filters border rounded p-2 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-6 col-lg-3">
+            <span class="form-label small mb-1 d-block">View</span>
+            @* Bill-wise and summary are separate desktop menu items; switching keeps the filters. *@
+            <div class="btn-group btn-group-sm w-100" role="group" aria-label="View">
+                @foreach (var v in new[] { AgeingView.BillWise, AgeingView.Summary })
+                {
+                    <a href="@ViewUrl(v, query)"
+                       class="btn @(v == report.View ? "btn-primary" : "btn-outline-primary")" aria-current="@(v == report.View ? "page" : null)">@(v == AgeingView.BillWise ? "Bill-wise" : "Summary")</a>
+                }
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <label for="filter-party" class="form-label small mb-1">@partyLabel</label>
+            <select id="filter-party" name="party" class="form-select form-select-sm" data-searchable>
+                <option value="0">(select)</option>
+                @foreach (var o in Model.Parties)
+                {
+                    <option value="@o.Id" selected="@(o.Id == report.PartyId)">@(o.IsGroup ? o.Name + " (group)" : o.Name)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-6 col-lg-2">
+            <label for="filter-range" class="form-label small mb-1">Period</label>
+            <select id="filter-range" name="range" class="form-select form-select-sm" data-year-start="@Model.YearStart.ToString("yyyy-MM-dd")">
+                @foreach (var (key, label) in Manishee.Web.Infrastructure.ReportPeriods.Ranges)
+                {
+                    <option value="@key" selected="@(key == range)">@label</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-lg-1">
+            <label for="filter-from" class="form-label small mb-1">From</label>
+            <input id="filter-from" name="from" type="date" value="@report.From.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-lg-1">
+            <label for="filter-to" class="form-label small mb-1">To</label>
+            <input id="filter-to" name="to" type="date" value="@report.To.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-6 col-lg-2">
+            @if (back is not null)
+            {
+                <input type="hidden" name="back" value="@back" />
+            }
+            <button type="submit" class="btn btn-sm btn-primary w-100">Show</button>
+        </div>
+    </div>
+    <p class="small text-muted mb-0 mt-2">Bills dated in the period that are still open; ageing is counted in days from the bill date to today.</p>
+</form>
+</div>
+
+@section Scripts {
+    <script src="~/js/report-page.js" asp-append-version="true"></script>
+}
+
+@if (report.PartyId <= 0)
+{
+    <div class="alert alert-info" role="status">Please select @partyLabel.ToLowerInvariant() and click Show.</div>
+}
+else if (r.Rows.Count == 0)
+{
+    <div class="alert alert-info" role="status">No pending bills for @partyName in the selected period.</div>
+}
+else
+{
+    <div class="table-responsive report-table">
+        <table class="table table-sm table-bordered table-hover align-middle mb-0" id="report">
+            <thead class="table-light">
+                <tr>
+                    @for (var i = 0; i < r.Columns.Count; i++)
+                    {
+                        <th class="small @(r.IsNumeric(i) ? "text-end" : "")">@r.Columns[i].Label</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (row, bill) in rows)
+                {
+                    var drill = Drill(row, bill);
+                    <tr class="@(drill is null ? "" : "drill-row") @(row.Emphasis ? "table-light fw-semibold" : "")" data-href="@drill?.Url"
+                        tabindex="@(drill is null ? null : "0")" title="@drill?.Hint">
+                        @for (var i = 0; i < row.Cells.Count; i++)
+                        {
+                            var cell = row.Cells[i];
+                            <td class="@(cell.Number is not null ? "text-end text-nowrap" : "")" title="@(cell.Number is null && cell.Text.Length > 30 ? cell.Text : null)">@cell.Text</td>
+                        }
+                    </tr>
+                }
+                @* The overall Total, as the desktop grid's last (bold) row: a body row, not a tfoot, so a printed copy
+                   shows it once at the end instead of repeating it at the foot of every page. *@
+                <tr class="report-total fw-bold">
+                    @for (var i = 0; i < r.Totals.Count; i++)
+                    {
+                        var t = r.Totals[i];
+                        <td class="@(t is not null ? "text-end text-nowrap" : "")">@(t?.Text ?? (i == 0 ? "Total" : ""))</td>
+                    }
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="mt-2 d-print-none">
+        <span class="text-muted small">@r.Rows.Count row(s)</span>
+    </div>
+}

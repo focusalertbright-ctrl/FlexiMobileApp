@@ -1,0 +1,256 @@
+@model Manishee.Web.Controllers.BarcodeSettingsViewModel
+@using Manishee.Domain.Settings
+@using Manishee.Services.Settings
+@inject IBarcodeSettingsService Barcodes
+@{
+    // frm_barcodesetting: the layouts grid (one label layout per row) with its Update, and the label files below it.
+    var s = Model.Settings;
+    var canAdd = Barcodes.CanAdd;
+    var canEdit = Barcodes.CanEdit;
+    var canDelete = Barcodes.CanDelete;
+    var canSaveGrid = canAdd || canEdit || canDelete;
+    var max = BarcodeSettingsService.MaxText;
+    string Error(string key) => ViewData.ModelState.TryGetValue(key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : "";
+    var voucherNames = s.VoucherTypes.ToDictionary(v => v.Id, v => v.Name);
+    var fileVoucherNames = s.FileVoucherTypes.GroupBy(v => v.Id).ToDictionary(g => g.Key, g => g.First().Name);
+}
+
+@functions {
+    /// <summary>A Customize list: the product's fields, then the rates (the desktop's combo list).</summary>
+    private static Microsoft.AspNetCore.Html.IHtmlContent FieldOptions(IReadOnlyList<string> productColumns, string? selected)
+    {
+        var sb = new System.Text.StringBuilder("<option value=\"\"></option>");
+        void Group(string label, IEnumerable<string> items)
+        {
+            sb.Append($"<optgroup label=\"{label}\">");
+            foreach (var i in items)
+                sb.Append($"<option{(string.Equals(i, selected, StringComparison.OrdinalIgnoreCase) ? " selected" : "")}>{System.Net.WebUtility.HtmlEncode(i)}</option>");
+            sb.Append("</optgroup>");
+        }
+        Group("Product fields", productColumns);
+        Group("Rates (Rate Master)", BarcodeFields.Rates);
+        // A stored value no longer in either list stays shown, so Update keeps it.
+        if (!string.IsNullOrEmpty(selected) && !productColumns.Contains(selected, StringComparer.OrdinalIgnoreCase) && !BarcodeFields.Rates.Contains(selected))
+            sb.Append($"<option selected>{System.Net.WebUtility.HtmlEncode(selected)}</option>");
+        return new Microsoft.AspNetCore.Html.HtmlString(sb.ToString());
+    }
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("BarcodeSettings")" />Barcode Settings</h1>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+</div>
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation"><button class="nav-link @(Model.Tab == "layouts" ? "active" : "")" data-bs-toggle="tab" data-bs-target="#tab-layouts" type="button" role="tab">Label Layouts</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link @(Model.Tab == "files" ? "active" : "")" data-bs-toggle="tab" data-bs-target="#tab-files" type="button" role="tab">Label Files</button></li>
+</ul>
+
+<div class="tab-content">
+    @* ---------------- the layouts grid (fl_barcode) ---------------- *@
+    <div class="tab-pane fade @(Model.Tab == "layouts" ? "show active" : "")" id="tab-layouts" role="tabpanel">
+        <form method="post" asp-action="Layouts" id="barcode-layouts">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <p class="small text-muted mb-0">
+                    A voucher's <strong>Barcode</strong> button prints a label for each unit of each product line with its type's layout.
+                    Sizes are in centimetres; <em>Column</em> is labels per row; <em>MainColumn</em> is the field the barcode encodes.
+                </p>
+                @if (canSaveGrid)
+                {
+                    <button type="submit" class="btn btn-primary">Update</button>
+                }
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle barcode-grid" aria-label="Label layouts">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="small">Voucher Type</th><th class="small">Layout Name</th><th class="small">Width</th><th class="small">Height</th>
+                            <th class="small">Left Margin</th><th class="small">Gap</th><th class="small">Column</th><th class="small">MainColumn</th>
+                            <th class="small">Customize1</th><th class="small">Customize2</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="barcode-rows">
+                        @for (var i = 0; i < Model.Layouts.Count; i++)
+                        {
+                            var l = Model.Layouts[i];
+                            // Existing rows need edit to change, new rows add (the grid is read-only without them).
+                            var locked = l.Id > 0 ? !canEdit : !canAdd;
+                            <tr class="@(l.Remove ? "d-none" : null)">
+                                @{ await Row(l, i, locked); }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (canAdd)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="barcode-add">+ Add layout</button>
+            }
+            <details class="small text-muted mt-3">
+                <summary>Rate fields</summary>
+                <p class="mb-1 mt-2">A rate field prints the product's rate from Rate Master: <code>s</code> selling or <code>b</code> buying;
+                    <code>ovr</code> the overall rate, <code>acc</code> the voucher's party, <code>cos</code> its cost center;
+                    <code>r0</code> Rate, <code>r1</code>-<code>r8</code> Rate1-Rate8. Example: <code>sovrr0</code> = overall selling rate.</p>
+            </details>
+        </form>
+        @if (canAdd)
+        {
+            <template id="barcode-row-template">
+                <tr>@{ await Row(new BarcodeLayout(), -1, false); }</tr>
+            </template>
+        }
+    </div>
+
+    @* ---------------- label files (fl_barcodefile) ---------------- *@
+    <div class="tab-pane fade @(Model.Tab == "files" ? "show active" : "")" id="tab-files" role="tabpanel">
+        <div class="row g-4">
+            <div class="col-lg-5">
+                @{ var f = Model.File; var fileLocked = f.Id > 0 ? !canEdit : !canAdd; }
+                <form method="post" asp-action="SaveFile" enctype="multipart/form-data" class="vstack gap-2">
+                    <input type="hidden" name="id" value="@f.Id" />
+                    <div>
+                        <label for="bf-name" class="form-label small mb-1">Name *</label>
+                        <input id="bf-name" name="name" value="@f.Name" maxlength="@max" class="form-control form-control-sm mandatory" readonly="@fileLocked" />
+                        <span class="text-danger small">@Error("File.Name")</span>
+                    </div>
+                    <div>
+                        <label for="bf-type" class="form-label small mb-1">Voucher Type *</label>
+                        <select id="bf-type" name="voucherType" class="form-select form-select-sm mandatory" disabled="@fileLocked">
+                            <option value="0"></option>
+                            @foreach (var v in s.FileVoucherTypes)
+                            {
+                                <option value="@v.Id" selected="@(v.Id == f.VoucherType)">@v.Name</option>
+                            }
+                        </select>
+                        @if (fileLocked) { <input type="hidden" name="voucherType" value="@f.VoucherType" /> }
+                        <span class="text-danger small">@Error("File.VoucherType")</span>
+                    </div>
+                    <div>
+                        <label for="bf-upload" class="form-label small mb-1">File (XML) @(f.Id > 0 ? "" : "*")</label>
+                        <input id="bf-upload" name="upload" type="file" accept=".xml,application/xml,text/xml" class="form-control form-control-sm" disabled="@fileLocked" />
+                        @if (!string.IsNullOrEmpty(f.FileName))
+                        {
+                            <div class="small text-muted mt-1">Current file: @f.FileName@(f.Id > 0 ? " (choose another to replace it)" : "")</div>
+                        }
+                        <span class="text-danger small">@Error("File.Content")</span>
+                    </div>
+                    <div class="d-flex gap-2">
+                        @if (!fileLocked)
+                        {
+                            <button type="submit" class="btn btn-primary btn-sm">@(f.Id > 0 ? "Update" : "Save")</button>
+                        }
+                        <a asp-action="Index" asp-route-tab="files" class="btn btn-outline-secondary btn-sm">Clear</a>
+                    </div>
+                    <p class="small text-muted mb-0">The desktop app prints its labels from the file named <code>Rootfile</code>; the web draws the label sheet from the layout.</p>
+                </form>
+            </div>
+            <div class="col-lg-7">
+                <form method="get" asp-action="Index" class="d-flex gap-2 mb-2" role="search">
+                    <input type="hidden" name="tab" value="files" />
+                    <label for="bf-search" class="visually-hidden">Search by name</label>
+                    <input id="bf-search" name="q" value="@Model.FileSearch" class="form-control form-control-sm" placeholder="Name starts with..." />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
+                </form>
+                @if (s.Files.Count == 0)
+                {
+                    <p class="text-muted small">No label files@(string.IsNullOrEmpty(Model.FileSearch) ? "" : $" with a name starting with \"{Model.FileSearch}\"").</p>
+                }
+                else
+                {
+                    <table class="table table-sm table-hover align-middle" aria-label="Label files">
+                        <thead class="table-light"><tr><th class="small">Name</th><th class="small">Voucher Type</th><th class="small">File</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var item in s.Files)
+                            {
+                                <tr class="@(item.Id == f.Id ? "table-active" : "")">
+                                    <td><a asp-action="Index" asp-route-file="@item.Id" asp-route-q="@Model.FileSearch">@item.Name</a></td>
+                                    <td class="small">@(fileVoucherNames.GetValueOrDefault(item.VoucherType) ?? voucherNames.GetValueOrDefault(item.VoucherType) ?? item.VoucherType.ToString())</td>
+                                    <td class="small">@item.FileName</td>
+                                    <td class="text-end"><a asp-action="Download" asp-route-id="@item.Id" class="small">Download</a></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@functions {
+    /// <summary>One grid row; index -1 = the "+ Add layout" template (names numbered by the script).</summary>
+    private async Task Row(BarcodeLayout l, int i, bool locked)
+    {
+        var p = i < 0 ? "Layouts[__i__]" : $"Layouts[{i}]";
+        string Err(string field) => i >= 0 && ViewData.ModelState.TryGetValue($"Layouts[{i}].{field}", out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : "";
+        var s = Model.Settings;
+        var canDelete = Barcodes.CanDelete;
+        <td>
+            <input type="hidden" name="@(p).Id" value="@l.Id" />
+            <select name="@(p).VoucherType" class="form-select form-select-sm" aria-label="Voucher type" disabled="@locked">
+                <option value="0"></option>
+                @foreach (var v in s.VoucherTypes) { <option value="@v.Id" selected="@(v.Id == l.VoucherType)">@v.Name</option> }
+            </select>
+            @if (locked) { <input type="hidden" name="@(p).VoucherType" value="@l.VoucherType" /> }
+            <span class="text-danger small">@Err("VoucherType")</span>
+        </td>
+        <td><input name="@(p).Name" value="@l.Name" maxlength="@BarcodeSettingsService.MaxText" class="form-control form-control-sm" aria-label="Layout name" readonly="@locked" /><span class="text-danger small">@Err("Name")</span></td>
+        @foreach (var (field, value, label) in new[] { ("Width", l.Width, "Width (cm)"), ("Height", l.Height, "Height (cm)"), ("LeftMargin", l.LeftMargin, "Left margin (cm)"), ("Gap", l.Gap, "Gap (cm)"), ("Columns", l.Columns, "Labels per row") })
+        {
+            <td><input name="@(p).@field" value="@value" class="form-control form-control-sm text-end barcode-num" inputmode="decimal" maxlength="@BarcodeSettingsService.MaxText" aria-label="@label" readonly="@locked" /><span class="text-danger small">@Err(field)</span></td>
+        }
+        <td>
+            <select name="@(p).MainColumn" class="form-select form-select-sm" aria-label="Main column" disabled="@locked">
+                <option value=""></option>
+                @foreach (var m in BarcodeFields.MainColumns) { <option selected="@(string.Equals(m, l.MainColumn, StringComparison.OrdinalIgnoreCase))">@m</option> }
+            </select>
+            @if (locked) { <input type="hidden" name="@(p).MainColumn" value="@l.MainColumn" /> }
+            <span class="text-danger small">@Err("MainColumn")</span>
+        </td>
+        @foreach (var (field, value) in new[] { ("Customize1", l.Customize1), ("Customize2", l.Customize2) })
+        {
+            <td>
+                <select name="@(p).@field" class="form-select form-select-sm" aria-label="@field" disabled="@locked">@FieldOptions(s.ProductColumns, value)</select>
+                @if (locked) { <input type="hidden" name="@(p).@field" value="@value" /> }
+                <span class="text-danger small">@Err(field)</span>
+            </td>
+        }
+        <td class="text-center">
+            @* The desktop's right-click Delete: the row goes on Update. *@
+            @if (l.Id == 0 || canDelete)
+            {
+                <input type="hidden" name="@(p).Remove" value="@(l.Remove ? "true" : "false")" class="barcode-remove" />
+                <button type="button" class="btn btn-sm btn-outline-danger barcode-delete" aria-label="Delete this layout" title="Delete (on Update)">&times;</button>
+            }
+        </td>
+        await Task.CompletedTask;
+    }
+}
+
+<script>
+    (function () {
+        "use strict";
+        const rows = document.getElementById("barcode-rows");
+        const template = document.getElementById("barcode-row-template");
+        const add = document.getElementById("barcode-add");
+        if (add) add.addEventListener("click", () => {
+            const n = rows.querySelectorAll("tr").length;
+            const tr = template.content.firstElementChild.cloneNode(true);
+            tr.querySelectorAll("[name]").forEach(el => el.name = el.name.replace("__i__", String(n)));
+            rows.appendChild(tr);
+            tr.querySelector("select").focus();
+        });
+        // Delete (DeleteCell: "You want to delete this ..."): the row is marked and hidden; Update removes it.
+        rows.addEventListener("click", e => {
+            const btn = e.target.closest(".barcode-delete");
+            if (!btn) return;
+            const tr = btn.closest("tr");
+            const name = (tr.querySelector('[name$=".Name"]') || {}).value || "this layout";
+            if (!window.confirm(`You want to delete this ${name}.`)) return;
+            tr.querySelector(".barcode-remove").value = "true";
+            tr.classList.add("d-none");
+        });
+    })();
+</script>

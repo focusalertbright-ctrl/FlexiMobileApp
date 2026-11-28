@@ -1,0 +1,1385 @@
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+html {
+  position: relative;
+  min-height: 100%;
+}
+
+body {
+  margin-bottom: 60px;
+}
+
+/* Full-screen screens (point of sale): the menu bar, then the screen filling the rest of the window — no footer and
+   no page scroll. The screen lays itself out to the height it is given; on a very small window the page scrolls. */
+body.full-screen-page {
+  margin-bottom: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+body.full-screen-page > header {
+  flex: none;
+}
+
+.full-screen-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: .5rem;
+}
+
+.manishee-main.full-screen-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: .5rem;
+  margin: 0;
+}
+
+/* A phone or narrow window: the screen stacks up and the page scrolls as usual. */
+@media (max-width: 991.98px) {
+  body.full-screen-page {
+    height: auto;
+    min-height: 100vh;
+  }
+}
+
+/* Brand colours: blue header, light panel of the same blue at the bottom. */
+:root {
+  --manishee-blue: #1f5fa8;
+  --manishee-blue-dark: #174a84;
+  --manishee-blue-light: #e8f0fa;
+}
+
+.manishee-header {
+  background-color: var(--manishee-blue);
+  border-bottom: 3px solid var(--manishee-blue-dark);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .15);
+}
+
+.manishee-header .navbar-brand {
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+/* The Manishee shield beside the product name (the desktop's window icon). */
+.manishee-brand-icon {
+  height: 28px;
+  width: auto;
+  margin-right: .4rem;
+  vertical-align: -.45rem;
+}
+
+/* Login (desktop frm_login layout: title bar, logo beside the fields, copyright line) in the theme of the other
+   screens: the soft blue-grey page, a white panel, the header's blue title bar and the footer's light blue strip. */
+body:has(.login-card) {
+  background-color: #eef2f7;
+}
+
+.login-card {
+  max-width: 46rem;
+  margin-top: 2.5rem;
+  background-color: #fff;
+  border: 1px solid #dde4ee;
+  border-radius: .6rem;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(23, 74, 132, .06), 0 .6rem 1.6rem rgba(23, 74, 132, .1);
+  color: #212529;
+}
+
+.login-card-title {
+  background-color: var(--manishee-blue);
+  border-bottom: 3px solid var(--manishee-blue-dark);
+  color: #fff;
+  padding: .7rem 1.25rem;
+}
+
+.login-card-title h1 {
+  font-weight: 600;
+  font-size: 1.1rem;
+  letter-spacing: .02em;
+}
+
+.login-card-body {
+  padding: 1.75rem 1.75rem 1.5rem;
+}
+
+/* The logo on a light blue tile, as the company logo sits on its tile in the header. */
+.login-logo-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--manishee-blue-light);
+  border-radius: .5rem;
+  padding: 1.25rem;
+}
+
+.login-logo {
+  width: 100%;
+  max-width: 150px;
+  height: auto;
+}
+
+.login-card .col-form-label {
+  font-weight: 500;
+  font-size: .9rem;
+  color: #3d4b5c;
+}
+
+.login-card .form-control:focus,
+.login-card .form-select:focus {
+  border-color: #7fa6d6;
+  box-shadow: 0 0 0 .2rem rgba(31, 95, 168, .18);
+}
+
+/* Field icons in place of the captions (user, password, company). */
+.login-card .login-icon {
+  width: 2.4rem;
+  justify-content: center;
+  background-color: var(--manishee-blue-light);
+  border-color: #ced4da;
+  color: var(--manishee-blue);
+}
+
+.login-card .login-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.login-card .input-group-sm > .form-control,
+.login-card .input-group-sm > .form-select {
+  padding-top: .4rem;
+  padding-bottom: .4rem;
+}
+
+.login-card .form-check-label {
+  color: #3d4b5c;
+}
+
+.login-card .form-check-input:checked {
+  background-color: var(--manishee-blue);
+  border-color: var(--manishee-blue);
+}
+
+.login-card .login-error,
+.login-card .field-validation-error {
+  display: block;
+  margin-top: .2rem;
+  font-size: .8rem;
+  color: #dc3545;
+}
+
+.login-button {
+  min-width: 8rem;
+  background-color: var(--manishee-blue);
+  border-color: var(--manishee-blue);
+  color: #fff;
+}
+
+.login-button:hover,
+.login-button:focus,
+.login-button:active {
+  background-color: var(--manishee-blue-dark);
+  border-color: var(--manishee-blue-dark);
+  color: #fff;
+}
+
+.login-card-footer {
+  background-color: var(--manishee-blue-light);
+  border-top: 2px solid var(--manishee-blue);
+  color: var(--manishee-blue-dark);
+  font-size: .75rem;
+  font-weight: 600;
+  text-align: end;
+  padding: .45rem 1.25rem;
+}
+
+@media (max-width: 575.98px) {
+  .login-card {
+    margin-top: 1rem;
+  }
+
+  .login-card-body {
+    padding: 1.25rem 1rem;
+  }
+}
+
+/* Company logo (desktop Form1.pic_logo: on a light tile beside the title). */
+.manishee-logo {
+  display: inline-flex;
+  align-items: center;
+  background-color: #fff;
+  border-radius: .3rem;
+  padding: 2px 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+}
+
+.manishee-logo img {
+  height: 40px;
+  max-width: 160px;
+  object-fit: contain;
+}
+
+/* All header text pure white (Bootstrap's dark navbar uses 55% white, and the layout's scoped CSS colours every
+   link #0077cc, which made the brand invisible on blue). */
+.manishee-header {
+  --bs-navbar-color: #fff;
+  --bs-navbar-hover-color: #fff;
+  --bs-navbar-active-color: #fff;
+  --bs-navbar-brand-color: #fff;
+  --bs-navbar-brand-hover-color: #fff;
+  --bs-navbar-disabled-color: rgba(255, 255, 255, .6);
+  color: #fff;
+}
+
+.manishee-header a.navbar-brand,
+.manishee-header a.nav-link,
+.manishee-header .nav-link,
+.manishee-header .navbar-text {
+  color: #fff;
+}
+
+.manishee-header .dropdown-menu a.dropdown-item {
+  color: #212529;
+}
+
+.manishee-header .nav-link:hover,
+.manishee-header .nav-link:focus,
+.manishee-header .nav-link.show {
+  color: #fff;
+  background-color: rgba(255, 255, 255, .12);
+  border-radius: .25rem;
+}
+
+/* Dropdown menus stay light (the header uses the dark theme for its own text only). */
+.manishee-header .dropdown-menu {
+  --bs-dropdown-bg: #fff;
+  --bs-dropdown-color: #212529;
+  --bs-dropdown-link-color: #212529;
+  --bs-dropdown-link-hover-color: var(--manishee-blue-dark);
+  --bs-dropdown-link-hover-bg: var(--manishee-blue-light);
+  --bs-dropdown-link-active-bg: var(--manishee-blue);
+  --bs-dropdown-border-color: rgba(0, 0, 0, .15);
+  --bs-dropdown-divider-bg: rgba(0, 0, 0, .1);
+}
+
+/* ---- Center panel: everything between the header and the footer ----
+   A soft blue-grey page with the screen on a white rounded panel; the page title as a bar along its top; tables,
+   buttons, filter boxes and paging in the header's blue. */
+body:has(> div > .manishee-main) {
+  background-color: #eef2f7;
+}
+
+.manishee-main {
+  background-color: #fff;
+  border: 1px solid #dde4ee;
+  border-radius: .6rem;
+  box-shadow: 0 1px 2px rgba(23, 74, 132, .06), 0 .4rem 1.2rem rgba(23, 74, 132, .06);
+  padding: 1.1rem 1.4rem 1.4rem;
+}
+
+@media (max-width: 575.98px) {
+  .manishee-main {
+    padding: .8rem .8rem 1rem;
+    border-radius: .4rem;
+  }
+}
+
+/* Page title: brand blue, with a line under the title row (title + its buttons). */
+.manishee-main h1 {
+  color: var(--manishee-blue-dark);
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+
+.manishee-main > .d-flex:has(> h1),
+.manishee-main > .d-flex:has(> div > h1),
+.manishee-main > h1:first-child {
+  padding-bottom: .7rem;
+  margin-bottom: 1rem !important;
+  border-bottom: 1px solid #e3e9f1;
+}
+
+.manishee-main h2,
+.manishee-main .h6 {
+  color: var(--manishee-blue-dark);
+}
+
+/* Tables: light blue header row, soft row lines, a blue tint on hover, links in the brand blue. */
+.manishee-main .table {
+  --bs-table-hover-bg: rgba(31, 95, 168, .06);
+  --bs-table-striped-bg: rgba(31, 95, 168, .03);
+  border-color: #e3e9f1;
+}
+
+.manishee-main .table > thead > tr > th,
+.manishee-main .table > thead.table-light > tr > th {
+  background-color: var(--manishee-blue-light);
+  color: var(--manishee-blue-dark);
+  font-weight: 600;
+  border-bottom: 2px solid #c6d6ea;
+  vertical-align: middle;
+}
+
+.manishee-main .table > tfoot > tr > * {
+  background-color: #f5f8fc;
+  border-top: 2px solid #c6d6ea;
+}
+
+.manishee-main .table a:not(.btn) {
+  color: var(--manishee-blue);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.manishee-main .table a:not(.btn):hover {
+  text-decoration: underline;
+}
+
+.manishee-main .table-responsive {
+  border-radius: .4rem;
+}
+
+/* Buttons in the brand blue. */
+.manishee-main .btn-primary {
+  background-color: var(--manishee-blue);
+  border-color: var(--manishee-blue);
+}
+
+.manishee-main .btn-primary:hover,
+.manishee-main .btn-primary:focus,
+.manishee-main .btn-primary:active {
+  background-color: var(--manishee-blue-dark);
+  border-color: var(--manishee-blue-dark);
+}
+
+.manishee-main .btn-outline-primary {
+  color: var(--manishee-blue);
+  border-color: var(--manishee-blue);
+}
+
+.manishee-main .btn-outline-primary:hover {
+  color: #fff;
+  background-color: var(--manishee-blue);
+}
+
+.manishee-main .btn-outline-secondary {
+  border-color: #c5cfdc;
+  color: #3d4b5c;
+}
+
+.manishee-main .btn-outline-secondary:hover {
+  background-color: var(--manishee-blue-light);
+  border-color: #a9bcd6;
+  color: var(--manishee-blue-dark);
+}
+
+/* Form fields: labels a touch stronger, focus ring in the brand blue. */
+.manishee-main .form-label,
+.manishee-main .col-form-label {
+  font-weight: 500;
+  color: #3d4b5c;
+}
+
+.manishee-main .form-control:focus,
+.manishee-main .form-select:focus {
+  border-color: #7fa6d6;
+  box-shadow: 0 0 0 .2rem rgba(31, 95, 168, .18);
+}
+
+/* Boxed groups (report filters, search bars, sections drawn with .border.rounded) on a faint blue. */
+.manishee-main .border.rounded,
+.manishee-main .report-filters {
+  background-color: #f7f9fc;
+  border-color: #e0e7f0 !important;
+}
+
+/* Tabs, paging, alerts and cards to match. */
+.manishee-main .nav-tabs .nav-link.active {
+  color: var(--manishee-blue-dark);
+  font-weight: 600;
+  border-top: 2px solid var(--manishee-blue);
+}
+
+.manishee-main .nav-tabs .nav-link:not(.active) {
+  color: #51606f;
+}
+
+.manishee-main .page-link {
+  color: var(--manishee-blue);
+}
+
+.manishee-main .page-item.active .page-link {
+  background-color: var(--manishee-blue);
+  border-color: var(--manishee-blue);
+  color: #fff;
+}
+
+.manishee-main .page-item.disabled .page-link {
+  color: #6c7a89;
+}
+
+.manishee-main .alert {
+  border-left-width: 4px;
+  border-radius: .4rem;
+}
+
+.manishee-main .card {
+  border-color: #e0e7f0;
+  border-radius: .5rem;
+}
+
+.manishee-main .card-header {
+  background-color: var(--manishee-blue-light);
+  color: var(--manishee-blue-dark);
+  font-weight: 600;
+}
+
+/* Buttons with an icon before their text (Save, Suspend, Cancel, New). */
+.btn-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.btn-with-icon svg {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+}
+
+/* Icon-only toolbar buttons (report page): square, the icon centred; "active" marks the filters as hidden. */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  min-width: 2.1rem;
+  height: 2rem;
+  padding: 0 .45rem;
+}
+
+.btn-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.btn-icon.dropdown-toggle::after {
+  margin-left: .1rem;
+}
+
+.manishee-main .btn-icon.active {
+  background-color: var(--manishee-blue-light);
+  border-color: #a9bcd6;
+  color: var(--manishee-blue-dark);
+}
+
+/* Icon-only row actions in registers (Edit, Delete): a round button that tints on hover. */
+.row-actions {
+  width: 1%;
+}
+
+.manishee-main .table a.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  color: var(--manishee-blue);
+}
+
+.manishee-main .table a.row-action:hover,
+.manishee-main .table a.row-action:focus-visible {
+  background-color: var(--manishee-blue-light);
+  text-decoration: none;
+}
+
+.manishee-main .table a.row-action-danger {
+  color: #c0392b;
+}
+
+.manishee-main .table a.row-action-danger:hover,
+.manishee-main .table a.row-action-danger:focus-visible {
+  background-color: #fdecea;
+}
+
+.row-action svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+/* Voucher icons (_VoucherIcon): a tinted tile before titles, a plain small icon in menus; one colour per module. */
+.voucher-icon {
+  --icon-color: var(--manishee-blue);
+  --icon-bg: var(--manishee-blue-light);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: .5rem;
+  color: var(--icon-color);
+  background-color: var(--icon-bg);
+  vertical-align: middle;
+}
+
+.voucher-icon svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.voucher-icon-sales { --icon-color: #1e7d4f; --icon-bg: #e3f4ea; }
+.voucher-icon-purchase { --icon-color: #c25412; --icon-bg: #fdeee2; }
+.voucher-icon-cash { --icon-color: #0b7285; --icon-bg: #e0f3f6; }
+.voucher-icon-stock { --icon-color: #8a5a00; --icon-bg: #fbf1dc; }
+.voucher-icon-master { --icon-color: #4c4fb5; --icon-bg: #ecebfb; }
+.voucher-icon-admin { --icon-color: #4a5a6e; --icon-bg: #e9edf2; }
+
+.voucher-icon-sm {
+  width: 1.15rem;
+  height: 1.15rem;
+  background: none;
+  margin-right: .45rem;
+  vertical-align: -.2rem;
+}
+
+.voucher-icon-sm svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+/* An icon on a top-level menu item (Reports): the menu's own white, a little apart from the text. */
+.manishee-header .navbar-nav > .nav-item > .nav-link > .voucher-icon-sm {
+  color: currentColor;
+  margin-right: .35rem;
+}
+
+/* A title with its icon. */
+.title-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+}
+
+/* A title standing alone above the page (forms, delete confirmation) keeps the full width, so the line under it does too. */
+.manishee-main > h1.title-with-icon {
+  display: flex;
+}
+
+@media print {
+  .voucher-icon { display: none; }
+}
+
+/* Bootstrap 5.2's text-bg-* helpers (the bundled Bootstrap is 5.1, without them): coloured badges such as Active,
+   Inactive, Suspended were white on white. */
+.text-bg-primary { color: #fff !important; background-color: #0d6efd !important; }
+.text-bg-secondary { color: #fff !important; background-color: #6c757d !important; }
+.text-bg-success { color: #fff !important; background-color: #198754 !important; }
+.text-bg-danger { color: #fff !important; background-color: #dc3545 !important; }
+.text-bg-warning { color: #000 !important; background-color: #ffc107 !important; }
+.text-bg-info { color: #000 !important; background-color: #0dcaf0 !important; }
+.text-bg-light { color: #000 !important; background-color: #f8f9fa !important; }
+.text-bg-dark { color: #fff !important; background-color: #212529 !important; }
+
+/* Voucher reports: header row stays in view while scrolling; print shows only the title and the table. */
+.report-table {
+  max-height: 70vh;
+}
+
+/* Filters hidden (Reports page button): the grid takes the freed height. */
+.report-filters-hidden .report-table {
+  max-height: calc(100vh - 13rem);
+}
+
+/* Summary graph above the grid (height set by report-chart.js from the number of bars). */
+.report-chart-box {
+  position: relative;
+  height: 280px;
+}
+
+.report-chart {
+  break-inside: avoid;
+}
+
+/* Drill-down rows (double-click opens the next view or the voucher). */
+.report-table tr.drill-row {
+  cursor: pointer;
+  user-select: none;
+}
+
+.report-table tr.drill-row:focus-visible {
+  outline: 2px solid var(--manishee-blue);
+  outline-offset: -2px;
+}
+
+/* Auto-sized columns: each column is as wide as its widest value, no wrapping; the grid scrolls sideways when
+   the columns need more than the screen. When they need less, the grid still fills the screen width (the spare
+   width shared out over the columns). Very long text is cut at 24rem with "..." (full text on hover). */
+.report-table > table {
+  width: auto;
+  min-width: 100%;
+}
+
+.report-table th,
+.report-table td {
+  white-space: nowrap;
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The overall Total row at the end of the grid (the desktop's bold last row), styled as the table footer. */
+.manishee-main .report-table tr.report-total > td {
+  background-color: #f5f8fc;
+  border-top: 2px solid #c6d6ea;
+}
+
+.report-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+@media print {
+  header, footer, .report-filters, .d-print-none {
+    display: none !important;
+  }
+
+  .report-table {
+    max-height: none;
+    overflow: visible !important;
+  }
+
+  .report-table th,
+  .report-table td {
+    max-width: none;
+    white-space: normal;
+  }
+
+  .report-table a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+/* Transaction labels that open their master (frm_salinv label click): a label with a dotted underline. */
+.master-link {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.master-link:hover,
+.master-link:focus {
+  color: var(--manishee-blue);
+}
+
+/* Master forms: multiline boxes (Address, multiline custom fields) one line high like their neighbours, pull to enlarge. */
+.master-multiline {
+  min-height: calc(1.5em + .75rem + 2px);
+  height: calc(1.5em + .75rem + 2px);
+  resize: vertical;
+}
+
+/* Master forms: the short box of a pair (country code before Mobile, extn before Phone). */
+.input-group > .pair-short {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+}
+
+/* The header (and its menus, menu search and drop-downs) above the page, including the sticky title bar below: an
+   open menu is never hidden behind a voucher's or master's title bar. */
+.manishee-header {
+  position: relative;
+  z-index: 1030;
+}
+
+/* Voucher forms: title bar with Save / Suspend / Cancel, kept in view while scrolling. */
+.voucher-titlebar {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  padding: .5rem 0;
+  background-color: var(--bs-body-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+/* Mandatory fields: red border (and a red focus ring), as marked with * in the labels. */
+.form-control.mandatory,
+.form-select.mandatory {
+  border-color: var(--bs-danger);
+}
+
+.form-control.mandatory:focus,
+.form-select.mandatory:focus {
+  border-color: var(--bs-danger);
+  box-shadow: 0 0 0 .2rem rgba(var(--bs-danger-rgb), .2);
+}
+
+.mandatory-key {
+  display: inline-block;
+  width: 1.6rem;
+  height: .9rem;
+  vertical-align: -.1rem;
+  border: 1px solid var(--bs-danger);
+  border-radius: .2rem;
+  background-color: var(--bs-body-bg);
+}
+
+/* Voucher header tabs (desktop tabControl_header: Header | Custom | Custom1). */
+.voucher-tabs .nav-link {
+  padding: .35rem .9rem;
+  font-size: .9rem;
+}
+
+.voucher-tabs .nav-link.active {
+  font-weight: 600;
+  color: var(--manishee-blue-dark);
+}
+
+.voucher-tabs .tab-count {
+  font-weight: 400;
+  font-size: .75rem;
+  color: var(--bs-secondary-color);
+}
+
+/* Attachment tab: a picture box per slot (the desktop's PictureBox). */
+.attachment-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 90px;
+  border: 1px dashed var(--bs-border-color);
+  border-radius: .3rem;
+  background-color: var(--bs-tertiary-bg);
+  overflow: hidden;
+}
+
+.attachment-box img {
+  max-height: 86px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* Multiline custom field: one line high like its neighbours, can be pulled taller. */
+.custom-multiline {
+  min-height: calc(1.5em + .5rem + 2px);
+  height: calc(1.5em + .5rem + 2px);
+  resize: vertical;
+}
+
+/* Voucher header: every field is label line + one control line, so the 4-column rows line up. */
+.label-check {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  height: calc(.875rem * 1.5);   /* exactly a small label line, so the control below lines up with its row */
+  margin-bottom: .25rem;
+}
+
+.label-check .form-check-input {
+  width: .9rem;
+  height: .9rem;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+/* A check box placed on the control line: as tall as a small input, centred. */
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: calc(1.5em + .5rem + 2px);
+  padding-left: 0;
+  margin-bottom: 0;
+}
+
+.field-check .form-check-input {
+  margin: 0;
+  float: none;
+}
+
+.input-group > .conversion-rate {
+  flex: 0 0 5.5rem;
+  width: 5.5rem;
+  background-color: var(--bs-secondary-bg);
+}
+
+/* Processing indicator (site.js): moving bar along the top, "Processing..." box over the page. */
+.processing-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 2000;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+}
+
+.processing-bar.show { opacity: 1; }
+
+.processing-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  background: var(--bs-info); /* bright enough to see on the dark header and on the page */
+  animation: processing-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes processing-slide {
+  from { left: -35%; }
+  to { left: 100%; }
+}
+
+.processing-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1990;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  cursor: progress;
+}
+
+.processing-overlay.locked { display: flex; }
+
+.processing-overlay.show { background: rgba(var(--bs-body-bg-rgb), .45); }
+
+.processing-box {
+  display: none;
+  align-items: center;
+  gap: .6rem;
+  padding: .7rem 1.2rem;
+  border-radius: .5rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .18);
+}
+
+.processing-overlay.show .processing-box { display: flex; }
+
+@media (prefers-reduced-motion: reduce) {
+  .processing-bar::before { animation-duration: 3s; }
+}
+
+/* Searchable dropdown (site.js, select[data-searchable]): a text box with the choices listed under it. */
+.searchable-select {
+  position: relative;
+}
+
+.searchable-select > input {
+  padding-right: 1.75rem;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right .5rem center;
+  background-size: 16px 12px;
+}
+
+.searchable-select-list {
+  width: 100%;
+  min-width: 14rem;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.searchable-select-list .dropdown-item {
+  white-space: normal;
+}
+
+/* Header submenus (Reports › Sales › ...): open to the right of their item; on a phone (collapsed menu) indented below it. */
+.dropdown-submenu {
+  position: relative;
+}
+
+/* Icon, text and the arrow on one line, the arrow at the right end. */
+.dropdown-submenu > .submenu-toggle {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.dropdown-submenu > .submenu-toggle::after {
+  margin-left: auto;
+  transform: rotate(-90deg);
+}
+
+.dropdown-submenu > .submenu-toggle > .submenu-label {
+  margin-right: 1rem;
+}
+
+.dropdown-submenu > .submenu {
+  top: calc(-.5rem - 1px);
+  left: 100%;
+  margin-left: .1rem;
+}
+
+@media (max-width: 575.98px) {
+  .dropdown-submenu > .submenu {
+    position: static;
+    margin: 0 0 0 1rem;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .dropdown-submenu > .submenu-toggle::after {
+    transform: none;
+  }
+}
+
+/* Menu text pure white: Bootstrap 5.1's .navbar-dark .navbar-nav .nav-link (55% white) outranks the rules above. */
+.navbar-dark.manishee-header .navbar-nav .nav-link,
+.navbar-dark.manishee-header .navbar-nav .nav-link:hover,
+.navbar-dark.manishee-header .navbar-nav .nav-link:focus,
+.navbar-dark.manishee-header .navbar-nav .nav-link.show,
+.navbar-dark.manishee-header .navbar-text {
+  color: #fff;
+}
+
+/* Header right-hand group (search, company, FY, user, Log out): one line, never cut off; when the menus and the
+   group do not fit side by side, the group moves to its own line below (the collapse wraps). */
+.manishee-header .navbar-collapse {
+  row-gap: .35rem;
+}
+
+.manishee-header-right {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.manishee-header-right .navbar-text {
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1.2;
+}
+
+/* One-row header: tighter menu items; company name stacked above the FY button. */
+.manishee-header .navbar-nav > .nav-item > .nav-link {
+  padding-left: .45rem;
+  padding-right: .45rem;
+}
+
+.header-company-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .2rem;
+  line-height: 1.1;
+}
+
+.header-company-block .header-company {
+  font-size: .78rem;
+  max-width: 11rem;
+}
+
+/* Laptop widths: a touch smaller menu text so menus and the right-hand group share one row. */
+@media (min-width: 576px) and (max-width: 1399.98px) {
+  .manishee-header .navbar-nav > .nav-item > .nav-link {
+    font-size: .93rem;
+    padding-left: .38rem;
+    padding-right: .38rem;
+  }
+
+  .manishee-header .manishee-logo {
+    margin-right: .5rem !important;
+  }
+}
+
+.header-company-block .header-fy {
+  padding: .05rem .5rem;
+  font-size: .8rem;
+}
+
+/* Signed-in user: round photo (or initial) above the name. */
+.header-user {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .15rem;
+  line-height: 1.1;
+}
+
+.header-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, .85);
+  background-color: var(--manishee-blue-dark);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  flex: none;
+}
+
+.header-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+.header-avatar-initial {
+  font-weight: 600;
+  font-size: .95rem;
+  color: #fff;
+}
+
+.manishee-header-right .header-user-name {
+  font-size: .8rem;
+  padding: 0;
+  max-width: 6.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A long company name is shortened with "..." (full name on hover). */
+.header-company {
+  display: inline-block;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 575.98px) {
+  .manishee-header-right {
+    flex-wrap: wrap;
+    margin: .5rem 0;
+    white-space: normal;
+  }
+}
+
+/* Menu search in the header: narrow until used, wider while typing; results open under the box. Its place in the
+   header never changes size (that pushed the right-hand group onto a second line): while typing, the box grows to the
+   left over the menus, floating above them. */
+.menu-search {
+  position: relative;
+  flex: none;
+  width: 7.5rem;
+  height: calc(1.5em + .5rem + 2px);
+}
+
+.menu-search > input {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 100%;
+  transition: width .15s, box-shadow .15s;
+}
+
+.menu-search:focus-within > input {
+  width: 15rem;
+  z-index: 1001;
+  box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .25);
+}
+
+/* The highlighted match: its menu path readable on the blue. */
+.menu-search-results .dropdown-item.active .text-muted {
+  color: rgba(255, 255, 255, .85) !important;
+}
+
+/* Under the box (Bootstrap places a dropdown only when it opens it itself; this list is opened by site.js, so without
+   a top it sat at the top of the box, behind it, looking like a second text box). */
+.menu-search-results {
+  top: 100%;
+  margin-top: .3rem;
+  width: 20rem;
+  max-height: 60vh;
+  overflow-y: auto;
+  right: 0;
+  left: auto;
+  z-index: 1002;
+}
+
+/* Voucher line grid: every column keeps a readable width; description gets the largest share of what is left.
+   Sized so 12 columns (two extra % columns) fit a 1366px screen without scrolling. */
+.voucher-lines {
+  min-width: 68rem;
+}
+
+.voucher-lines th {
+  white-space: nowrap;
+}
+
+.voucher-lines > :not(caption) > * > * {
+  padding: .25rem .2rem;
+}
+
+.voucher-lines > thead > tr > th {
+  padding: .3rem .45rem;
+}
+
+.voucher-lines .form-control-sm {
+  padding-left: .4rem;
+  padding-right: .4rem;
+}
+
+.voucher-lines .form-select-sm {
+  padding-left: .4rem;
+  padding-right: 1.6rem;
+  background-position: right .35rem center;
+}
+
+.voucher-lines .c-product { width: 20%; min-width: 11rem; }
+.voucher-lines .c-description { width: 35%; min-width: 16rem; }
+/* Description (and Multiline Text extra fields): one line in the grid (like the other boxes, keeping the rows short); clicked or tabbed into, it opens
+   to several lines (and can be dragged taller), then closes back to one line when left. The text is kept either way;
+   the whole text shows in its tip (voucher-form.js). */
+.voucher-lines textarea.description, .voucher-lines textarea.line-multiline,
+#voucher-form .voucher-lines textarea.description {
+  resize: none;
+  overflow: hidden;
+  white-space: nowrap;
+  height: calc(1.5em + .36rem + 2px);
+  min-height: 0;
+}
+
+.voucher-lines textarea.description:focus, .voucher-lines textarea.line-multiline:focus,
+#voucher-form .voucher-lines textarea.description:focus {
+  resize: vertical;
+  overflow: auto;
+  white-space: pre-wrap;
+  height: auto;
+  min-height: calc(1.5em * 4 + .5rem + 2px);
+  position: relative;
+  z-index: 2;
+}
+/* Line breaks typed in a description show on the voucher view. */
+.voucher-detail-lines .cell-text { white-space: pre-line; }
+
+/* Voucher details view one size smaller, like the entry forms: the page's text (labels, lines, totals; "small" text
+   shrinks with it) and the title, with tighter line cells. */
+body:has(.voucher-details-bar) .manishee-main {
+  font-size: .875rem;
+}
+
+.voucher-details-bar h1.h3 {
+  font-size: 1.35rem;
+}
+
+.voucher-details-bar .btn-sm {
+  font-size: .78rem;
+}
+
+.voucher-detail-lines > :not(caption) > * > * {
+  padding-top: .2rem;
+  padding-bottom: .2rem;
+  line-height: 1.3;
+}
+
+/* Master lists and forms (Account / Product master list, new / edit account) and reports: one size smaller, like the
+   voucher screens. The page's text, the title, and the boxes and buttons (Bootstrap sizes those in rem, so they are
+   set here too). */
+/* (Other masters too: Area, Bank, City, Cost Center, Currency, Payment Terms, Sales Man, Tax, Units, Warehouse ...
+   lists (.master-search) and their new / edit forms (#master-form); Users and Roles (body.compact-page).) The page's
+   <main>, not .manishee-main: a master opened in its own window from a voucher's label (popup) has no .manishee-main. */
+:is(body:has(.tree-groups), body:has(#tree-form), body:has(.report-filters), body:has(.master-search), body:has(#master-form), body.compact-page) main[role=main] {
+  font-size: .875rem;
+}
+
+:is(body:has(.tree-groups), body:has(#tree-form), body:has(.report-filters), body:has(.master-search), body:has(#master-form), body.compact-page) main[role=main] h1.h3 {
+  font-size: 1.35rem;
+}
+
+:is(body:has(.tree-groups), body:has(#tree-form), body:has(.report-filters), body:has(.master-search), body:has(#master-form), body.compact-page) main[role=main] :is(.form-control, .form-select):not(.form-control-sm):not(.form-select-sm) {
+  font-size: .82rem;
+  padding-top: .25rem;
+  padding-bottom: .25rem;
+}
+
+:is(body:has(.tree-groups), body:has(#tree-form), body:has(.report-filters), body:has(.master-search), body:has(#master-form), body.compact-page) main[role=main] :is(.form-control-sm, .form-select-sm) {
+  font-size: .8rem;
+}
+
+:is(body:has(.tree-groups), body:has(#tree-form), body:has(.report-filters), body:has(.master-search), body:has(#master-form), body.compact-page) main[role=main] .btn:not(.btn-sm):not(.btn-lg) {
+  font-size: .82rem;
+  padding-top: .3rem;
+  padding-bottom: .3rem;
+}
+
+:is(body:has(.tree-groups), body:has(#tree-form), body:has(.report-filters), body:has(.master-search), body:has(#master-form), body.compact-page) main[role=main] :is(.form-label, label) {
+  font-size: .8rem;
+}
+
+:is(body:has(.tree-groups), body:has(.report-filters), body:has(.master-search), body.compact-page) main[role=main] .table {
+  font-size: .8rem;
+}
+
+/* Menus: the header's menu names and the items in their drop-downs one size smaller. */
+.manishee-header .navbar-nav > .nav-item > .nav-link {
+  font-size: .86rem;
+}
+
+.manishee-header .dropdown-menu {
+  font-size: .82rem;
+}
+
+.manishee-header .dropdown-menu .dropdown-item {
+  padding-top: .28rem;
+  padding-bottom: .28rem;
+}
+
+/* The tax amount under its rate: a compact second line. */
+.voucher-detail-lines td > .small {
+  line-height: 1.1;
+}
+.voucher-lines .c-unit { width: 6rem; min-width: 6rem; }
+.voucher-lines .c-qty { width: 5rem; min-width: 5rem; }
+.voucher-lines .c-rate { width: 6.25rem; min-width: 6.25rem; }
+.voucher-lines .c-tax { width: 6.5rem; min-width: 6.5rem; }
+.voucher-lines .c-entry { width: 4.75rem; min-width: 4.75rem; }
+.voucher-lines .c-amount { width: 5.75rem; min-width: 5.75rem; }
+.voucher-lines .c-remove { width: 2.25rem; min-width: 2.25rem; }
+
+/* Computed amounts must never wrap or be cut off. */
+.voucher-lines td.taxable,
+.voucher-lines td.taxamt,
+.voucher-lines td.net {
+  white-space: nowrap;
+}
+
+.voucher-lines .remove {
+  padding: .1rem .45rem;
+}
+
+/* Voucher entry forms (Sales Invoice, Purchase Bill, returns, Receipt, Payment: new and edit) one size smaller, so
+   more of the voucher fits the screen: smaller text in the boxes and labels, tighter boxes and row gaps. Column widths
+   (rem) stay as they are. */
+body:has(#voucher-form) .manishee-main {
+  font-size: .875rem;
+}
+
+.voucher-titlebar h1 {
+  font-size: 1.35rem;
+}
+
+/* The voucher's Save / Update / Suspend / Delete / Cancel buttons one size smaller, icons with them. */
+body:has(#voucher-form) .voucher-titlebar .btn {
+  font-size: .875rem;
+  padding: .3rem .7rem;
+}
+
+body:has(#voucher-form) .voucher-titlebar .btn svg {
+  width: .95rem;
+  height: .95rem;
+}
+
+#voucher-form .form-control-sm,
+#voucher-form .form-select-sm {
+  font-size: .8rem;
+  padding-top: .18rem;
+  padding-bottom: .18rem;
+  min-height: calc(1.5em + .36rem + 2px);
+}
+
+#voucher-form .form-label,
+#voucher-form label.small,
+#voucher-form .small {
+  font-size: .76rem;
+}
+
+#voucher-form .form-label {
+  margin-bottom: .1rem !important;
+}
+
+#voucher-form .row {
+  --bs-gutter-y: .45rem;
+}
+
+#voucher-form .btn-sm {
+  font-size: .78rem;
+}
+
+#voucher-form .voucher-lines th {
+  font-size: .76rem;
+}
+
+/* The lines' columns about a tenth narrower with the smaller text, so every column (to Net and the remove button)
+   fits a 1366px screen without the grid scrolling sideways. */
+#voucher-form .voucher-lines { min-width: 61rem; }
+#voucher-form .voucher-lines .c-product { min-width: 10rem; }
+#voucher-form .voucher-lines .c-description { min-width: 13.5rem; }
+#voucher-form .voucher-lines .c-unit { width: 5.4rem; min-width: 5.4rem; }
+#voucher-form .voucher-lines .c-qty { width: 4.6rem; min-width: 4.6rem; }
+#voucher-form .voucher-lines .c-rate { width: 5.6rem; min-width: 5.6rem; }
+#voucher-form .voucher-lines .c-tax { width: 5.9rem; min-width: 5.9rem; }
+#voucher-form .voucher-lines .c-entry { width: 4.4rem; min-width: 4.4rem; }
+#voucher-form .voucher-lines .c-amount { width: 5.3rem; min-width: 5.3rem; }
+#voucher-form .voucher-lines .c-remove { width: 2rem; min-width: 2rem; }
+
+/* Transaction Settings: the grids keep their columns readable and scroll sideways on narrow screens. */
+.ts-grid table { min-width: 48rem; }
+.ts-body-grid { max-height: 34rem; overflow: auto; }
+.ts-body-grid table { min-width: 92rem; }
+.ts-body-grid thead th { position: sticky; top: 0; z-index: 1; }
+.ts-body-grid input[readonly], .ts-grid select:disabled { background-color: var(--bs-secondary-bg); }
+.ts-header-fields { max-width: 60rem; }
+
+/* License menu: the About box and the license form, desktop-dialog width. */
+.license-about { max-width: 48rem; }
+.license-form { max-width: 36rem; }
+.license-logo { max-height: 18rem; object-fit: contain; }
+
+.footer {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  white-space: nowrap;
+  line-height: 60px;
+}
+
+.manishee-footer {
+  background-color: var(--manishee-blue-light);
+  border-top: 2px solid var(--manishee-blue);
+  color: var(--manishee-blue-dark);
+}
+
+/* Transaction Import: the loaded lines scroll inside the page; cells are typed over in place. */
+.ti-grid {
+  max-height: 65vh;
+  overflow: auto;
+}
+.ti-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.ti-grid td[contenteditable] {
+  min-width: 6rem;
+  cursor: text;
+}
+.ti-grid td[contenteditable]:focus {
+  outline: 2px solid var(--manishee-blue);
+  outline-offset: -2px;
+}

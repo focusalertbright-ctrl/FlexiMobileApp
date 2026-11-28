@@ -1,0 +1,48 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ordesignerObjectsDiagram dslVersion="1.0.0.0" absoluteBounds="0, 0, 11, 24.625" name="DataClasses1">
+  <DataContextMoniker Name="/ManisheeDataContext" />
+  <nestedChildShapes>
+    <classShape Id="f6daf20f-8ef2-4418-ae1a-17ae19bc0c13" isExpanded="false" absoluteBounds="5, 0.5, 2, 0.45">
+      <DataClassMoniker Name="/ManisheeDataContext/fl_customermaster" />
+      <nestedChildShapes>
+        <elementListCompartment Id="643ecac6-7353-49fd-8b4e-208855bc420d" absoluteBounds="5.0150000000000006, 0.96, 1.9700000000000002, 7.7491455078125009" name="DataPropertiesCompartment" titleTextColor="Black" itemTextColor="Black" />
+      </nestedChildShapes>
+    </classShape>
+    <classShape Id="4a2dafef-c5c1-4954-b9aa-a0b2f96970b4" isExpanded="false" absoluteBounds="2.75, 0.5, 2, 0.45">
+      <DataClassMoniker Name="/ManisheeDataContext/fl_customerheader" />
+      <nestedChildShapes>
+        <elementListCompartment Id="8065f021-da08-45e9-8423-2f9ece2b2739" absoluteBounds="2.765, 0.96, 1.9700000000000002, 1.5954996744791665" name="DataPropertiesCompartment" titleTextColor="Black" itemTextColor="Black" />
+      </nestedChildShapes>
+    </classShape>
+    <classShape Id="3e36c458-472c-4369-96c1-85701420c7e4" isExpanded="false" absoluteBounds="0.5, 1.125, 2, 0.45">
+      <DataClassMoniker Name="/ManisheeDataContext/fl_customermasterAttach" />
+      <nestedChildShapes>
+        <elementListCompartment Id="86e8cfe6-fda8-4d88-b533-221ee90c53aa" absoluteBounds="0.51499999999999968, 1.585, 1.9700000000000002, 1.4031982421875" name="DataPropertiesCompartment" titleTextColor="Black" itemTextColor="Black" />
+      </nestedChildShapes>
+    </classShape>
+    <classShape Id="c822044d-fd01-4e2b-aae0-15fdad00cdb6" isExpanded="false" absoluteBounds="0.5, 0.5, 2, 0.45">
+      <DataClassMoniker Name="/ManisheeDataContext/fl_customermastercustom" />
+      <nestedChildShapes>
+        <elementListCompartment Id="6fca6a02-e443-4755-a738-c4b831efe0d3" absoluteBounds="0.51499999999999968, 0.96, 1.9700000000000002, 2.364705403645833" name="DataPropertiesCompartment" titleTextColor="Black" itemTextColor="Black" />
+      </nestedChildShapes>
+    </classShape>
+    <classShape Id="74a12ca7-9461-4474-b11d-a9040639d9ef" absoluteBounds="2.875, 2.5, 2, 3.1170068359375">
+      <DataClassMoniker Name="/ManisheeDataContext/flview_accountmaster" />
+      <nestedChildShapes>
+        <elementListCompartment Id="4eb56f13-4185-485e-b79a-4435489c7e7a" absoluteBounds="2.89, 2.96, 1.9700000000000002, 2.5570068359375" name="DataPropertiesCompartment" titleTextColor="Black" itemTextColor="Black" />
+      </nestedChildShapes>
+    </classShape>
+    <classShape Id="39d4dd3c-efd7-4eb3-8671-5ac23f22a733" absoluteBounds="2.875, 1.25, 2, 23.116355794270834">
+      <DataClassMoniker Name="/ManisheeDataContext/fl_customermastersetting" />
+      <nestedChildShapes>
+        <elementListCompartment Id="2ba1393c-3ee6-4c2b-82bd-74de34c6044b" absoluteBounds="2.89, 1.71, 1.9700000000000002, 22.556355794270832" name="DataPropertiesCompartment" titleTextColor="Black" itemTextColor="Black" />
+      </nestedChildShapes>
+    </classShape>
+    <classShape Id="f942d831-7f9a-4a38-817a-9cda4a0f0d92" absoluteBounds="0.5, 1.75, 2, 4.8477197265625">
+      <DataClassMoniker Name="/ManisheeDataContext/fl_customerpropertyy" />
+      <nestedChildShapes>
+        <elementListCompartment Id="8d1d715f-e39f-4a8f-b985-ac3fb2277a33" absoluteBounds="0.51499999999999968, 2.21, 1.9700000000000002, 4.2877197265625" name="DataPropertiesCompartment" titleTextColor="Black" itemTextColor="Black" />
+      </nestedChildShapes>
+    </classShape>
+  </nestedChildShapes>
+</ordesignerObjectsDiagram>

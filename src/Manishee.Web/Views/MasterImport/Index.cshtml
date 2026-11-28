@@ -1,0 +1,151 @@
+@model Manishee.Web.Controllers.MasterImportViewModel
+@{
+    // The desktop's master import screens: Select File, Sample Excel File Download, Update Data If Name Exists, Import, Close.
+    var def = Model.Definition;
+    var rows = Model.Rows;
+    var result = Model.Result;
+    var basePath = $"~/MasterImport/{def.Slug}";
+    var rowsJson = System.Text.Json.JsonSerializer.Serialize(rows);
+    var errors = Model.Errors.ToDictionary(e => e.Line, e => e.Message);
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@def.Icon" />@def.Title</h1>
+    <div class="d-flex gap-2">
+        @if (rows.Count > 0 && errors.Count > 0)
+        {
+            <button type="submit" form="mi-import" formaction="@Url.Content(basePath + "/Validate")" class="btn btn-outline-primary">Check Again</button>
+        }
+        else if (rows.Count > 0)
+        {
+            <button type="submit" form="mi-import" class="btn btn-primary">Import</button>
+        }
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<form method="post" action="@Url.Content(basePath + "/Load")" enctype="multipart/form-data" id="mi-load" class="row g-3 align-items-end mb-3 compact-form">
+    @Html.AntiForgeryToken()
+    <div class="col-md-5 col-lg-4">
+        <label for="mi-file" class="form-label">Excel File (.xls, .xlsx)</label>
+        <input id="mi-file" name="file" type="file" class="form-control" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+    </div>
+    <div class="col-auto d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-outline-primary">Select File</button>
+        <a href="@Url.Content(basePath + "/Template")" class="btn btn-outline-secondary">Sample Excel File Download</a>
+    </div>
+    <div class="col-12">
+        <div class="form-check">
+            <input class="form-check-input mi-update" type="checkbox" id="mi-update" name="updateExisting" value="true" checked="@Model.UpdateExisting" />
+            <label class="form-check-label" for="mi-update">Update Data If Name Exists</label>
+        </div>
+    </div>
+</form>
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+@if (ViewData["Loaded"] is string loaded)
+{
+    <div class="alert alert-info" role="status">@loaded: @rows.Count line@(rows.Count == 1 ? "" : "s") from @Model.FileName.@(errors.Count == 0 ? " All lines checked, Import them." : "")</div>
+}
+@if (errors.Count > 0)
+{
+    <div class="alert alert-danger" role="alert">
+        @errors.Count line@(errors.Count == 1 ? "" : "s") cannot be imported. Correct the file and select it again. To update masters whose name already exists, tick Update Data If Name Exists and Check Again.
+    </div>
+}
+else if (rows.Count > 0 && result is null && ViewData["Loaded"] is null)
+{
+    <div class="alert alert-success" role="status">All lines checked, Import them.</div>
+}
+@if (result is not null)
+{
+    var saved = result.Added + result.Updated;
+    if (result.Error is not null)
+    {
+        <div class="alert alert-danger" role="alert">
+            Line @result.ErrorLine: @result.Error. The import stopped there@(saved > 0 || result.Skipped > 0 ? "; the lines before it were imported" : "").
+        </div>
+    }
+    if (result.NotSaved.Count > 0)
+    {
+        <div class="alert alert-warning" role="status">
+            Not saved
+            <ul class="mb-0">@foreach (var n in result.NotSaved) { <li>@n</li> }</ul>
+        </div>
+    }
+    if (saved > 0 || result.Skipped > 0 || result.Error is null)
+    {
+        <div class="alert @(result.Error is null ? "alert-success" : "alert-secondary")" role="status">
+            @(result.Error is null ? "Imported Sucessfully: " : "")@result.Added added, @result.Updated updated@(result.Skipped > 0 ? $", {result.Skipped} left unchanged (name exists)" : "").
+        </div>
+    }
+}
+
+@if (rows.Count == 0)
+{
+    <p class="text-muted">Select the Excel file to import. Its first row is the header; the columns are read in the sample file's order.</p>
+}
+else
+{
+    <form method="post" action="@Url.Content(basePath + "/Import")" id="mi-import">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="fileName" value="@Model.FileName" />
+        <input type="hidden" name="updateExisting" id="mi-import-update" value="@(Model.UpdateExisting ? "true" : "false")" />
+        <input type="hidden" name="rows" id="mi-rows" value="@rowsJson" />
+    </form>
+    <div class="table-responsive ti-grid">
+        <table class="table table-sm table-bordered align-middle mb-0" id="mi-table">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col" class="text-muted">#</th>
+                    @if (errors.Count > 0)
+                    {
+                        <th scope="col" class="text-nowrap">Error</th>
+                    }
+                    @foreach (var c in def.Columns)
+                    {
+                        <th scope="col" class="text-nowrap">@c</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < rows.Count; i++)
+                {
+                    <tr data-row="@i" class="@(result?.ErrorLine == i + 1 || errors.ContainsKey(i + 1) ? "table-danger" : null)">
+                        <th scope="row" class="text-muted fw-normal">@(i + 1)</th>
+                        @if (errors.Count > 0)
+                        {
+                            <td class="text-nowrap text-danger">@errors.GetValueOrDefault(i + 1)</td>
+                        }
+                        @for (var c = 0; c < def.Columns.Count; c++)
+                        {
+                            <td class="text-nowrap">@(c < rows[i].Length ? rows[i][c] : "")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            // chk_update_CheckedChanged: ticking asks first.
+            const update = document.getElementById("mi-update");
+            update.addEventListener("change", () => {
+                if (update.checked && !confirm("Are you Sure Want to Check this Option?, Existing Name data will be replaced with current excel values"))
+                    update.checked = false;
+                const hidden = document.getElementById("mi-import-update");
+                if (hidden) hidden.value = update.checked ? "true" : "false";
+            });
+
+            // Import / Check Again post the lines as loaded (the table is read-only).
+            const form = document.getElementById("mi-import");
+            if (!form) return;
+            form.addEventListener("submit", e => {
+                document.querySelectorAll("button[form=mi-import]").forEach(b => { b.disabled = true; b.textContent = b === e.submitter && b.hasAttribute("formaction") ? "Checking..." : "Importing..."; });
+            });
+        })();
+    </script>
+}

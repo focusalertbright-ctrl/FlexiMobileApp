@@ -1,0 +1,42 @@
+@model object
+@{
+    // Shared Create/Edit page (see MasterControllerBase.FormView); fields come from Views/<Controller>/_Form.cshtml.
+    var id = ViewData["Id"] as int? ?? 0;
+    var isEdit = id > 0;
+    // Opened from a transaction screen's label: saving answers the opener, Cancel closes the window.
+    var popup = Manishee.Web.Infrastructure.MasterPopup.IsPopup(Context.Request);
+}
+
+@* Title bar with Save / Cancel (and Delete when editing) at the top, kept in view while scrolling, as the account and
+   voucher forms; the buttons submit the form below through form="master-form". *@
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")" />@ViewData["Title"]</h1>
+    <div class="d-flex align-items-center gap-2">
+        <button type="submit" form="master-form" class="btn btn-primary">@(isEdit ? "Update" : "Save")</button>
+        @if (popup)
+        {
+            <button type="button" class="btn btn-outline-secondary" onclick="window.close()">Cancel</button>
+        }
+        else
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        }
+        @if (!popup && isEdit && ViewData["RightsModule"] is string module && CurrentUser.HasRight(module, RightActions.Delete))
+        {
+            <a asp-action="Delete" asp-route-id="@id" class="btn btn-outline-danger">Delete</a>
+        }
+    </div>
+</div>
+
+<form id="master-form" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? id : null)" method="post">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    @if (popup)
+    {
+        <input type="hidden" name="popup" value="1" />
+    }
+    <partial name="_Form" model="Model" />
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

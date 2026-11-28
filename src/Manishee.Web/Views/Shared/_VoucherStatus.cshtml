@@ -1,0 +1,14 @@
+@model Manishee.Domain.Vouchers.VoucherStatus
+@using Manishee.Domain.Vouchers
+@switch (Model)
+{
+    case VoucherStatus.Suspended:
+        <span class="badge text-bg-warning">Suspended</span>
+        break;
+    case VoucherStatus.Import:
+        <span class="badge text-bg-danger">Import</span>
+        break;
+    default:
+        <span class="badge text-bg-success">Approved</span>
+        break;
+}

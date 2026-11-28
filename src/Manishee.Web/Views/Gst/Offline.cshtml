@@ -1,0 +1,43 @@
+@model Manishee.Web.Controllers.GstOfflineViewModel
+@{
+    // frm_gstofflinefilling: For the Month (the selected financial year's months) and Export to Excel - the GSTR-1 offline
+    // tool template filled with the month's sales invoices (b2b,sez,de / b2cl / b2cs / hsn).
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("GstOffline")" />GST Offline Filling</h1>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+</div>
+
+<form method="post" asp-action="Export" class="compact-form" style="max-width:32rem">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="mb-3">
+        <label for="gst-month" class="form-label">For the Month</label>
+        <select id="gst-month" name="month" class="form-select">
+            @foreach (var m in Model.Months)
+            {
+                <option value="@m.ToString("yyyy-MM-dd")" selected="@(m == Model.Month)">@m.ToString("MMMM yyyy")</option>
+            }
+        </select>
+        @if (Model.Months.Count == 0)
+        {
+            <div class="small text-danger mt-1">No financial year is selected.</div>
+        }
+    </div>
+    <div class="mb-3">
+        <span class="form-label d-block">Format</span>
+        <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" id="gst-excel" checked disabled />
+            <label class="form-check-label" for="gst-excel">Excel</label>
+        </div>
+    </div>
+    <button type="submit" class="btn btn-primary" disabled="@(!Model.TemplateFound || Model.Months.Count == 0)">Export</button>
+    @if (!Model.TemplateFound)
+    {
+        <p class="small text-danger mt-2">Source file does not exist: @(Model.Template ?? "set Gst:OfflineTemplate (or Printing:ReportsDirectory) to the desktop's Reports\\gstexcel\\gstexcelreport.xlsx").</p>
+    }
+    <p class="small text-muted mt-3">
+        The file is the GSTR-1 offline tool template with the month's sales invoices on the b2b,sez,de, b2cl, b2cs and hsn sheets.
+        A month without data gives those sheets empty.
+    </p>
+</form>

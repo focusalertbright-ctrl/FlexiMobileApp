@@ -1,0 +1,90 @@
+@model Manishee.Web.Controllers.RoleFormViewModel
+@{
+    var input = Model.Input;
+    var granted = input.Rights.ToHashSet(StringComparer.Ordinal);
+    var canSave = CurrentUser.HasRight("Role", Model.IsEdit ? RightActions.Edit : RightActions.Add);
+    ViewData["Compact"] = true;
+}
+
+<h1 class="h3 mb-1 title-with-icon"><partial name="_ScreenIcon" model="@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")" />@ViewData["Title"]</h1>
+@if (Model.IsEdit)
+{
+    <p class="text-muted small mb-3">Assigned to @Model.UserCount user(s). Changes apply to them immediately.</p>
+}
+
+<form asp-action="@(Model.IsEdit ? "Edit" : "Create")" asp-route-id="@(Model.IsEdit ? input.Id : null)" method="post" class="mt-3">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label for="Input_Name" class="form-label">Name *</label>
+            <input id="Input_Name" name="Input.Name" value="@input.Name" class="form-control" required maxlength="100" autofocus />
+            @Html.ValidationMessage("Input.Name", new { @class = "text-danger" })
+        </div>
+    </div>
+
+    @foreach (var sec in RightsCatalog.Sections)
+    {
+        var columns = sec.Items.SelectMany(i => i.Options).DistinctBy(o => o.Token).ToList();
+        var sectionId = "sec-" + sec.Name.Replace(" ", "-").ToLowerInvariant();
+        <details class="border rounded mb-2" open="@(sec.Name == "Master")">
+            <summary class="px-3 py-2 fw-semibold">
+                @sec.Name
+                <span class="text-muted fw-normal small ms-2">@sec.Items.Sum(i => i.Options.Count(o => granted.Contains(RightsCatalog.Entry(i.Name, o.Token)))) granted</span>
+            </summary>
+            <div class="table-responsive px-2 pb-2">
+                <table class="table table-sm align-middle mb-0" id="@sectionId">
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            @foreach (var col in columns)
+                            {
+                                <th class="text-center small">@col.Label</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in sec.Items)
+                        {
+                            <tr>
+                                <th scope="row" class="fw-normal">@item.Name</th>
+                                @foreach (var col in columns)
+                                {
+                                    <td class="text-center">
+                                        @if (item.Options.Any(o => o.Token == col.Token))
+                                        {
+                                            var entry = RightsCatalog.Entry(item.Name, col.Token);
+                                            <input type="checkbox" class="form-check-input" name="Input.Rights" value="@entry"
+                                                   checked="@granted.Contains(entry)" aria-label="@item.Name: @col.Label" disabled="@(!canSave)" />
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (canSave)
+                {
+                    <div class="small mt-1">
+                        <button type="button" class="btn btn-link btn-sm p-0 me-3" onclick="document.querySelectorAll('#@sectionId input[type=checkbox]').forEach(c => c.checked = true)">Select all</button>
+                        <button type="button" class="btn btn-link btn-sm p-0" onclick="document.querySelectorAll('#@sectionId input[type=checkbox]').forEach(c => c.checked = false)">Clear</button>
+                    </div>
+                }
+            </div>
+        </details>
+    }
+
+    @if (Model.PreservedEntries.Count > 0)
+    {
+        <p class="text-muted small mt-2">
+            Also kept as stored (not offered on this screen): @string.Join(", ", Model.PreservedEntries)
+        </p>
+    }
+
+    <div class="mt-4">
+        @if (canSave)
+        {
+            <button type="submit" class="btn btn-primary">@(Model.IsEdit ? "Update" : "Save")</button>
+        }
+        <a asp-action="Index" class="btn btn-link">Cancel</a>
+    </div>
+</form>

@@ -1,0 +1,328 @@
+@using Manishee.Domain.TreeMasters
+@model Manishee.Web.Controllers.TreeIndexViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["WideLayout"] = true;  // full screen width, as the voucher registers
+    var def = Model.Definition;
+    var browse = Model.Browse;
+    var current = browse.CurrentGroup;
+    bool Can(string action) => CurrentUser.HasRight(def.RightsModule, action);
+    var childrenOf = browse.Groups.ToLookup(g => g.ParentId);
+    var canMove = Can(TreeRightActions.Move);
+    // Move targets: every group in tree order, with its path ("ASSETS › CURRENT ASSETS") to tell same names apart.
+    var groupOptions = new List<(TreeNodeItem Group, string Path)>();
+    void AddGroups(int parentId, string path)
+    {
+        foreach (var g in childrenOf[parentId])
+        {
+            groupOptions.Add((g, path));
+            AddGroups(g.Id, path.Length == 0 ? g.Name : path + " › " + g.Name);
+        }
+    }
+    foreach (var root in browse.Groups.Where(g => g.ParentId < 0))
+    {
+        groupOptions.Add((root, ""));
+        AddGroups(root.Id, root.Name);
+    }
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")" />@Model.Title</h1>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if (canMove && browse.Items.Count > 0)
+        {
+            @* frm_accountsearch Move: tick rows (records, or one group), choose the group, Move. *@
+            <form id="move-form" asp-action="Move" method="post" class="input-group w-auto move-bar" title="Records, or one group with everything in it">
+                <input type="hidden" name="group" value="@current?.Id" />
+                <input type="hidden" name="q" value="@Model.Search" />
+                <input type="hidden" name="field" value="@Model.Field" />
+                <input type="hidden" name="page" value="@browse.Page" />
+                <input type="hidden" name="size" value="@browse.PageSize" />
+                <label for="move-target-text" class="input-group-text">Move selected to</label>
+                @* Type-to-search group box: entries "Name (Code)" so typing either name or code finds the group; the id is
+                   on the option (data-id), the path as hint. *@
+                @* Disabled until a row is ticked (enabled by the script below). *@
+                <input id="move-target-text" name="targetText" list="move-groups" class="form-control" style="width:16rem"
+                       placeholder="Change item..." autocomplete="off" disabled />
+                <input type="hidden" id="move-target" name="target" value="0" />
+                <button type="submit" class="btn btn-outline-primary" id="move-button" disabled>Relocate</button>
+                <datalist id="move-groups">
+                    @foreach (var (g, path) in groupOptions)
+                    {
+                        <option value="@Manishee.Domain.Masters.MasterText.Of(g.Name, g.Code, Model.SearchByCode)" data-id="@g.Id" label="@path"></option>
+                    }
+                </datalist>
+            </form>
+        }
+    @if (Model.CanCustomize)
+    {
+        @* frm_accountsearch btn_customize: the master's custom fields, attachments and settings (administrator only). *@
+        <a asp-action="Fields" class="btn btn-outline-secondary" title="Custom fields, attachments and master settings">Add Fields</a>
+    }
+    @if (current is not null && !browse.IsSearch)
+    {
+        <div class="d-flex gap-2">
+            @if (Can(TreeRightActions.Edit))
+            {
+                <a asp-action="Settings" asp-route-id="@current.Id" class="btn btn-outline-secondary" title="Sort Group By, Inactive">Group Settings</a>
+            }
+            @if (Can(TreeRightActions.AddGroup))
+            {
+                <a asp-action="Create" asp-route-parent="@current.Id" asp-route-group="true" class="btn btn-outline-primary btn-with-icon">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Add)New Group</a>
+            }
+            @if (Can(TreeRightActions.Add))
+            {
+                <a asp-action="Create" asp-route-parent="@current.Id" class="btn btn-primary btn-with-icon">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Add)New @def.DisplayName</a>
+            }
+        </div>
+    }
+    </div>
+</div>
+
+<div class="row g-4">
+    <nav class="col-md-4 col-lg-3" aria-label="Groups">
+        <div class="border rounded p-2 small tree-groups">
+            @{
+                async Task Render(int parentId)
+                {
+                    var nodes = childrenOf[parentId].ToList();
+                    if (nodes.Count == 0) return;
+                    <ul class="list-unstyled ms-2 mb-0">
+                        @foreach (var g in nodes)
+                        {
+                            var isCurrent = current?.Id == g.Id;
+                            <li>
+                                <a asp-action="Index" asp-route-group="@g.Id"
+                                   class="d-inline-block py-1 text-decoration-none @(isCurrent ? "fw-semibold" : "") @(g.IsActive ? "" : "text-muted")"
+                                   aria-current="@(isCurrent ? "page" : null)">
+                                    <span aria-hidden="true">@(childrenOf[g.Id].Any() ? "▾" : "·")</span> @g.Name
+                                </a>
+                                @{ await Render(g.Id); }
+                            </li>
+                        }
+                    </ul>
+                }
+                foreach (var root in browse.Groups.Where(g => g.ParentId < 0))
+                {
+                    <div>
+                        <a asp-action="Index" asp-route-group="@root.Id" class="fw-semibold text-decoration-none">@root.Name</a>
+                        @{ await Render(root.Id); }
+                    </div>
+                }
+            }
+        </div>
+    </nav>
+
+    <section class="col-md-8 col-lg-9">
+        <form asp-action="Index" method="get" class="row g-2 mb-3" role="search">
+            <div class="col-auto">
+                <label for="field" class="visually-hidden">Search by</label>
+                <select id="field" name="field" class="form-select">
+                    @* The default follows Search by: Code, or Name or Code (one box finds an account by either). *@
+                    <option value="NameOrCode" selected="@(Model.Field == MasterSearchField.NameOrCode)">Name or Code</option>
+                    <option value="Name" selected="@(Model.Field == MasterSearchField.Name)">Name</option>
+                    <option value="Code" selected="@(Model.Field == MasterSearchField.Code)">Code</option>
+                </select>
+            </div>
+            <div class="col">
+                <label for="q" class="visually-hidden">Search all groups</label>
+                <input id="q" name="q" value="@Model.Search" class="form-control" placeholder="Search all groups by name or code - starts with..." />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-secondary">Search</button>
+                @if (browse.IsSearch)
+                {
+                    <a asp-action="Index" class="btn btn-link">Clear</a>
+                }
+            </div>
+        </form>
+
+        @if (!browse.IsSearch && browse.Path.Count > 0)
+        {
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-2">
+                    @foreach (var p in browse.Path)
+                    {
+                        if (p.Id == current?.Id)
+                        {
+                            <li class="breadcrumb-item active" aria-current="page">@p.Name</li>
+                        }
+                        else
+                        {
+                            <li class="breadcrumb-item"><a asp-action="Index" asp-route-group="@p.Id">@p.Name</a></li>
+                        }
+                    }
+                </ol>
+            </nav>
+        }
+
+        @if (browse.Items.Count == 0)
+        {
+            <p class="text-muted">@(browse.IsSearch ? "Nothing matches the search." : "This group is empty.")</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            @if (canMove)
+                            {
+                                <th style="width:2rem"><input type="checkbox" class="form-check-input" id="select-all" aria-label="Select all rows on this page" /></th>
+                            }
+                            <th>Name</th>
+                            <th>Code</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th class="text-end"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in browse.Items)
+                        {
+                            <tr class="@(item.IsActive ? "" : "text-muted")">
+                                @if (canMove)
+                                {
+                                    <td><input type="checkbox" name="ids" value="@item.Id" form="move-form" class="form-check-input move-select" aria-label="Select @item.Name" /></td>
+                                }
+                                <td>
+                                    @if (item.IsGroup)
+                                    {
+                                        <a asp-action="Index" asp-route-group="@item.Id" class="fw-semibold">@item.Name</a>
+                                    }
+                                    else
+                                    {
+                                        @item.Name
+                                    }
+                                </td>
+                                <td>@item.Code</td>
+                                <td>@(item.IsGroup ? "Group" : def.DisplayName)</td>
+                                <td>
+                                    <span class="badge @(item.IsActive ? "text-bg-success" : "text-bg-secondary")">@(item.IsActive ? "Active" : "Inactive")</span>
+                                </td>
+                                @* Icon-only actions, as in the voucher registers; Delete goes to its confirmation page. *@
+                                <td class="text-end text-nowrap row-actions">
+                                    @if (Can(TreeRightActions.Edit))
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@item.Id" class="row-action" title="Edit @item.Name" aria-label="Edit @item.Name">@Html.Raw(Manishee.Web.Infrastructure.RowIcons.Edit)</a>
+                                    }
+                                    @if (!item.IsDefault && Can(item.IsGroup ? TreeRightActions.DeleteGroup : TreeRightActions.Delete))
+                                    {
+                                        <a asp-action="Delete" asp-route-id="@item.Id" class="row-action row-action-danger" title="Delete @item.Name" aria-label="Delete @item.Name">@Html.Raw(Manishee.Web.Infrastructure.RowIcons.Delete)</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                @if (browse.PageCount > 1)
+                {
+                    var first = (browse.Page - 1) * browse.PageSize + 1;
+                    var last = first + browse.Items.Count - 1;
+                    <nav aria-label="Pages" class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="text-muted small">@first-@last of @browse.Total</span>
+                        <ul class="pagination pagination-sm mb-0">
+                            <li class="page-item @(browse.Page <= 1 ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-group="@current?.Id" asp-route-q="@Model.Search" asp-route-field="@Model.Field" asp-route-size="@browse.PageSize" asp-route-page="1">First</a>
+                            </li>
+                            <li class="page-item @(browse.Page <= 1 ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-group="@current?.Id" asp-route-q="@Model.Search" asp-route-field="@Model.Field" asp-route-size="@browse.PageSize" asp-route-page="@(browse.Page - 1)">Previous</a>
+                            </li>
+                            <li class="page-item disabled"><span class="page-link">Page @browse.Page of @browse.PageCount</span></li>
+                            <li class="page-item @(browse.Page >= browse.PageCount ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-group="@current?.Id" asp-route-q="@Model.Search" asp-route-field="@Model.Field" asp-route-size="@browse.PageSize" asp-route-page="@(browse.Page + 1)">Next</a>
+                            </li>
+                            <li class="page-item @(browse.Page >= browse.PageCount ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-group="@current?.Id" asp-route-q="@Model.Search" asp-route-field="@Model.Field" asp-route-size="@browse.PageSize" asp-route-page="@browse.PageCount">Last</a>
+                            </li>
+                        </ul>
+                    </nav>
+                }
+                else
+                {
+                    <span class="text-muted small">@browse.Total item(s)</span>
+                }
+                @if (browse.Total > Manishee.Services.TreeMasters.TreeMasterService.PageSizes[0])
+                {
+                    @* Rows per page: changing it goes back to page 1 of the same group or search. *@
+                    <form asp-action="Index" method="get" class="d-flex align-items-center gap-2 ms-auto">
+                        @if (browse.IsSearch)
+                        {
+                            <input type="hidden" name="q" value="@Model.Search" />
+                            <input type="hidden" name="field" value="@Model.Field" />
+                        }
+                        else if (current is not null)
+                        {
+                            <input type="hidden" name="group" value="@current.Id" />
+                        }
+                        <label for="page-size" class="small text-muted text-nowrap mb-0">Rows per page</label>
+                        <select id="page-size" name="size" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                            @foreach (var n in Manishee.Services.TreeMasters.TreeMasterService.PageSizes)
+                            {
+                                <option value="@n" selected="@(n == browse.PageSize)">@n</option>
+                            }
+                        </select>
+                        <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button></noscript>
+                    </form>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    @if (canMove)
+    {
+        <script>
+            (function () {
+                const all = document.getElementById("select-all");
+                const boxes = () => [...document.querySelectorAll(".move-select")];
+                const form = document.getElementById("move-form");
+                if (!form) return;
+                const text = document.getElementById("move-target-text");
+                const target = document.getElementById("move-target");
+                const button = document.getElementById("move-button");
+                // The group box and Move are enabled only while at least one row is ticked.
+                const refresh = () => {
+                    const ticked = boxes().filter(b => b.checked).length;
+                    text.disabled = button.disabled = ticked === 0;
+                    text.placeholder = ticked === 0 ? "Change item..." : `Move ${ticked} row(s) to: group name or code...`;
+                    if (all) { all.checked = ticked > 0 && ticked === boxes().length; all.indeterminate = ticked > 0 && ticked < boxes().length; }
+                };
+                if (all) all.addEventListener("change", () => { boxes().forEach(b => b.checked = all.checked); refresh(); });
+                boxes().forEach(b => b.addEventListener("change", refresh));
+                refresh();
+                // The chosen entry's id is on its option; text that is not an entry is no group.
+                const options = () => [...document.querySelectorAll("#move-groups option")];
+                const sync = () => {
+                    const t = text.value.trim().toLowerCase();
+                    const o = options().find(x => x.value.toLowerCase() === t);
+                    target.value = o ? o.dataset.id : "0";
+                };
+                text.addEventListener("input", sync);
+                text.addEventListener("change", sync);
+                form.addEventListener("submit", e => {
+                    sync();
+                    resolve();
+                    const count = boxes().filter(b => b.checked).length;
+                    if (count === 0) { e.preventDefault(); alert("Select Account to Move"); return; }
+                    if (target.value === "0") { e.preventDefault(); alert("Select the group to move to: type part of its name or code and pick it from the list."); text.focus(); return; }
+                    if (!confirm(`Move ${count} selected row(s) to ${text.value.trim()}?`)) e.preventDefault();
+                });
+                // Typing an exact name or code (without picking from the list) still finds the group.
+                function resolve() {
+                    if (target.value !== "0" || !text.value.trim()) return;
+                    const typed = text.value.trim().toLowerCase();
+                    const match = options().filter(o => {
+                        const m = /^(.*?)(?: \(([^)]*)\))?$/.exec(o.value);
+                        return m && (m[1].toLowerCase() === typed || (m[2] || "").toLowerCase() === typed);
+                    });
+                    if (match.length === 1) { text.value = match[0].value; sync(); }
+                }
+                text.addEventListener("blur", resolve);
+            })();
+        </script>
+    }
+}

@@ -1,0 +1,90 @@
+﻿Diff Manishee00002 vs snapshot SnapRef_Manishee00002  (2026-10-02 17:45)
+(+ inserted, ~ changed, - deleted rows)
+
+fl_billadjust                          +3    ~0    -4
+fl_data                                +10   ~0    -5
+fl_extrabody3000                       +7    ~0    -4
+fl_header                              +0    ~4    -0
+fl_productheader                       +0    ~1    -0
+fl_productmasterAttach                 +0    ~1    -0
+fl_screendata                          +7    ~0    -4
+fl_screenfooter                        +0    ~3    -0
+fl_stock                               +0    ~3    -0
+fl_unitconversion                      +0    ~1    -0
+
+=== fl_billadjust  (key: fRefId)
+  + [413] fRefId=413; fRef=-432147483611; fDate_=10/01/2026 00:00:00; faccid=52; fAmount=-450; fDueDate=01/30/2027 00:00:00; freftype=1
+  + [417] fRefId=417; fRef=-432147483606; fDate_=10/01/2026 00:00:00; faccid=349; fAmount=-7680; fDueDate=11/01/2026 00:00:00; freftype=1
+  + [420] fRefId=420; fRef=-432147483608; fDate_=10/01/2026 00:00:00; faccid=3180; fAmount=-409; fDueDate=10/02/2026 00:00:00; freftype=1
+  - [404] fRefId=404; fRef=-432147483611; fDate_=10/01/2026 00:00:00; faccid=52; fAmount=-320; fDueDate=01/30/2027 00:00:00; freftype=1
+  - [405] fRefId=405; fRef=-432147483610; fDate_=10/01/2026 00:00:00; faccid=53; fAmount=-7680; fDueDate=10/02/2026 00:00:00; freftype=1
+  - [407] fRefId=407; fRef=-432147483608; fDate_=10/01/2026 00:00:00; faccid=3180; fAmount=-431; fDueDate=10/02/2026 00:00:00; freftype=1
+  - [409] fRefId=409; fRef=-432147483607; fDate_=10/01/2026 00:00:00; faccid=2348; fAmount=-9735; fDueDate=01/30/2027 00:00:00; freftype=1
+
+=== fl_data  (key: fbid)
+  + [413] fbid=413; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0002; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=52; fcreditacc=27; fdebitamount=-450; fcreditamount=450.26; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=1157; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=7; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=2; funit=22; fconv=1; fbaseunit=22; fqty=10; fqty2=-10; fpostqty=-10; frate=25; fgross=250; fcustomid=413; fscreenid=413; fcustombid=413; fbatchid=413; fhid=59; fcreatedate=10/02/2026 17:34:39
+  + [414] fbid=414; fseqid=2; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0002; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=52; fcreditacc=27; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=864; ffirstrowflag=1; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=7; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=2; fqty2=-2; fpostqty=-2; frate=36; fgross=72; fcustomid=414; fscreenid=414; fcustombid=414; fbatchid=414; fhid=59; fcreatedate=10/02/2026 17:34:39
+  + [415] fbid=415; fseqid=3; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0002; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=52; fcreditacc=27; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=1220; ffirstrowflag=1; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=7; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=1; fqty2=-1; fpostqty=-1; frate=37; fgross=37; fcustomid=415; fscreenid=415; fcustombid=415; fbatchid=415; fhid=59; fcreatedate=10/02/2026 17:34:39
+  + [416] fbid=416; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0002; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=52; fcreditacc=27; fcreditamount=-0.26; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; ffirstrowflag=2; fpaymentterms=7; ffinupdate=1; finvupdate=1; fexchangrate=1; frate=-0.26; fcustomid=416; fscreenid=416; fcustombid=416; fbatchid=416; fhid=59; fcreatedate=10/02/2026 17:34:40
+  + [417] fbid=417; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0003; fdate=10/01/2026 00:00:00; fduedate=11/01/2026 00:00:00; fdebitacc=349; fcreditacc=27; fdebitamount=-7680; fcreditamount=7680; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=27; fprodid=864; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=3; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=2; funit=22; fconv=1; fbaseunit=22; fqty=2; fqty2=-2; fpostqty=-2; frate=3000; fgross=6000; fcustomid=417; fscreenid=417; fcustombid=417; fbatchid=417; fhid=60; fcreatedate=10/02/2026 17:35:49
+  + [420] fbid=420; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0005; fdate=10/01/2026 00:00:00; fduedate=10/02/2026 00:00:00; fdebitacc=3180; fcreditacc=27; fdebitamount=-409; fcreditamount=408.8; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=3; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=4; funit=24; fconv=1; fbaseunit=24; fqty=1; fqty2=-1; fpostqty=-1; frate=365; fgross=365; fcustomid=420; fscreenid=420; fcustombid=420; fbatchid=420; fhid=62; fcreatedate=10/02/2026 17:41:44
+  + [421] fbid=421; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0005; fdate=10/01/2026 00:00:00; fduedate=10/02/2026 00:00:00; fdebitacc=3180; fcreditacc=27; fcreditamount=0.2; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; ffirstrowflag=2; ffinupdate=1; finvupdate=1; fexchangrate=1; frate=0.2; fcustomid=421; fscreenid=421; fcustombid=421; fbatchid=421; fhid=62; fcreatedate=10/02/2026 17:41:44
+  + [422] fbid=422; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0006; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=2348; fcreditacc=28; fdebitamount=-14479; fcreditamount=14478.6; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=1157; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=7; ffinupdate=1; finvupdate=1; fsuspendflg=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=33; fqty2=-33; fpostqty=-33; frate=250; fgross=8250; fcustomid=422; fscreenid=422; fcustombid=422; fbatchid=422; fhid=63; fcreatedate=10/02/2026 17:42:22
+  + [423] fbid=423; fseqid=2; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0006; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=2348; fcreditacc=28; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=864; ffirstrowflag=1; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=7; ffinupdate=1; finvupdate=1; fsuspendflg=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=12; fqty2=-12; fpostqty=-12; frate=335; fgross=4020; fcustomid=423; fscreenid=423; fcustombid=423; fbatchid=423; fhid=63; fcreatedate=10/02/2026 17:42:22
+  + [424] fbid=424; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0006; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=2348; fcreditacc=28; fcreditamount=0.4; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; ffirstrowflag=2; fpaymentterms=7; ffinupdate=1; finvupdate=1; fsuspendflg=1; fexchangrate=1; frate=0.4; fcustomid=424; fscreenid=424; fcustombid=424; fbatchid=424; fhid=63; fcreatedate=10/02/2026 17:42:22
+  - [404] fbid=404; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0002; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=52; fcreditacc=27; fdebitamount=-320; fcreditamount=320; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=1157; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=7; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=2; funit=22; fconv=1; fbaseunit=22; fqty=10; fqty2=-10; fpostqty=-10; frate=25; fgross=250; fcustomid=404; fscreenid=404; fcustombid=404; fbatchid=404; fhid=59; fcreatedate=10/02/2026 16:43:07
+  - [405] fbid=405; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0003; fdate=10/01/2026 00:00:00; fduedate=10/02/2026 00:00:00; fdebitacc=53; fcreditacc=27; fdebitamount=-7680; fcreditamount=7680; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=864; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=2; funit=22; fconv=1; fbaseunit=22; fqty=2; fqty2=-2; fpostqty=-2; frate=3000; fgross=6000; fcustomid=405; fscreenid=405; fcustombid=405; fbatchid=405; fhid=60; fcreatedate=10/02/2026 16:43:41
+  - [407] fbid=407; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0005; fdate=10/01/2026 00:00:00; fduedate=10/02/2026 00:00:00; fdebitacc=3180; fcreditacc=27; fdebitamount=-431; fcreditamount=430.7; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=1220; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=1; fqty2=-1; fpostqty=-1; frate=365; fgross=365; fcustomid=407; fscreenid=407; fcustombid=407; fbatchid=407; fhid=62; fcreatedate=10/02/2026 16:46:16
+  - [408] fbid=408; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0005; fdate=10/01/2026 00:00:00; fduedate=10/02/2026 00:00:00; fdebitacc=3180; fcreditacc=27; fcreditamount=0.3; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; ffirstrowflag=2; ffinupdate=1; finvupdate=1; fexchangrate=1; frate=0.3; fcustomid=408; fscreenid=408; fcustombid=408; fbatchid=408; fhid=62; fcreatedate=10/02/2026 16:46:16
+  - [409] fbid=409; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0006; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=2348; fcreditacc=28; fdebitamount=-9735; fcreditamount=9735; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=1157; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=7; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=33; fqty2=-33; fpostqty=-33; frate=250; fgross=8250; fcustomid=409; fscreenid=409; fcustombid=409; fbatchid=409; fhid=63; fcreatedate=10/02/2026 16:46:43
+
+=== fl_extrabody3000  (key: feid)
+  + [413] feid=413; fextra1=CPM-AR-RC13-17-WETEND
+  + [414] feid=414; fextra1=CPM-AR-RG21.25-2.2KW
+  + [415] feid=415; fextra1=CPM-AR-RK13.17NMD-WETEND
+  + [417] feid=417; fextra1=CPM-AR-RG21.25-2.2KW
+  + [420] feid=420; fextra1=Apple X
+  + [422] feid=422; fextra1=CPM-AR-RC13-17-WETEND
+  + [423] feid=423; fextra1=CPM-AR-RG21.25-2.2KW
+  - [404] feid=404; fextra1=CPM-AR-RC13-17-WETEND
+  - [405] feid=405; fextra1=CPM-AR-RG21.25-2.2KW
+  - [407] feid=407; fextra1=CPM-AR-RK13.17NMD-WETEND
+  - [409] feid=409; fextra1=CPM-AR-RC13-17-WETEND
+
+=== fl_header  (key: hid)
+  ~ [59] lastedittime : 10/02/2026 16:43:07 -> 10/02/2026 17:34:40; fgross : 320 -> 450.26; ftaxable : 250 -> 360.2; finvoicetot : -320 -> -450
+  ~ [60] lastedittime : 10/02/2026 16:43:41 -> 10/02/2026 17:35:49
+  ~ [62] lastedittime : 10/02/2026 16:46:16 -> 10/02/2026 17:41:44; fgross : 430.7 -> 408.8; finvoicetot : -431 -> -409
+  ~ [63] lastedittime : 10/02/2026 16:46:43 -> 10/02/2026 17:42:22; fgross : 9735 -> 14478.6; ftaxable : 8250 -> 12270; finvoicetot : -9735 -> -14479
+
+=== fl_productheader  (key: fheaderid)
+  ~ [3] flasteditdt : 09/12/2026 00:00:00 -> 10/02/2026 00:00:00; flastedittime : 09/12/2026 15:56:34 -> 10/02/2026 17:40:18
+
+=== fl_productmasterAttach  (key: fattid)
+  ~ [3] fimage1 : 0x4D3BCA384AC6AF446FA6A0CD920F6DA7E380ABB7B01B96AC47A6EE8F35F6D14E -> 0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2 : 0x4D3BCA384AC6AF446FA6A0CD920F6DA7E380ABB7B01B96AC47A6EE8F35F6D14E -> 0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3 : 0x4D3BCA384AC6AF446FA6A0CD920F6DA7E380ABB7B01B96AC47A6EE8F35F6D14E -> 0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4 : 0x4D3BCA384AC6AF446FA6A0CD920F6DA7E380ABB7B01B96AC47A6EE8F35F6D14E -> 0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5 : 0x4D3BCA384AC6AF446FA6A0CD920F6DA7E380ABB7B01B96AC47A6EE8F35F6D14E -> 0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+
+=== fl_screendata  (key: fscreenid)
+  + [413] fscreenid=413; fdisper=2; fdisval=-5; fpackingper=3; fpackingval=7.35; ftaxableval=252.35; fcgstper=14; fcgstval=35.33; fsgstper=14; fsgstval=35.33
+  + [414] fscreenid=414; fdisper=3; fdisval=-2.16; fpackingper=2; fpackingval=1.4; ftaxableval=71.24; fcgstper=9; fcgstval=6.41; fsgstper=9; fsgstval=6.41
+  + [415] fscreenid=415; fdisper=3; fdisval=-1.11; fpackingper=2; fpackingval=0.72; ftaxableval=36.61; fcgstper=9; fcgstval=3.29; fsgstper=9; fsgstval=3.29
+  + [417] fscreenid=417; ftaxableval=6000; figstper=28; figstval=1680
+  + [420] fscreenid=420; ftaxableval=365; fcgstper=6; fcgstval=21.9; fsgstper=6; fsgstval=21.9
+  + [422] fscreenid=422; ftaxableval=8250; fcgstper=9; fcgstval=742.5; fsgstper=9; fsgstval=742.5
+  + [423] fscreenid=423; ftaxableval=4020; fcgstper=9; fcgstval=361.8; fsgstper=9; fsgstval=361.8
+  - [404] fscreenid=404; ftaxableval=250; fcgstper=14; fcgstval=35; fsgstper=14; fsgstval=35
+  - [405] fscreenid=405; ftaxableval=6000; fcgstper=14; fcgstval=840; fsgstper=14; fsgstval=840
+  - [407] fscreenid=407; ftaxableval=365; fcgstper=9; fcgstval=32.85; fsgstper=9; fsgstval=32.85
+  - [409] fscreenid=409; ftaxableval=8250; fcgstper=9; fcgstval=742.5; fsgstper=9; fsgstval=742.5
+
+=== fl_screenfooter  (key: fscreenid)
+  ~ [59] fscreenper15 : 0 -> -0.26; fscreenvalue15 : 0 -> -0.26; fscreenper16 : 320 -> 450; fscreenvalue16 : 320 -> 450
+  ~ [62] fscreenper15 : 0.3 -> 0.2; fscreenvalue15 : 0.3 -> 0.2; fscreenper16 : 431 -> 409; fscreenvalue16 : 431 -> 409
+  ~ [63] fscreenper15 : 0 -> 0.4; fscreenvalue15 : 0 -> 0.4; fscreenper16 : 9735 -> 14479; fscreenvalue16 : 9735 -> 14479
+
+=== fl_stock  (key: fprodid, fDate, fwarehouse)
+  ~ [1157|10/01/2026 00:00:00|0] fqtys : -43 -> -10
+  ~ [3|10/01/2026 00:00:00|0] fqtys : -1 -> -2
+  ~ [864|10/01/2026 00:00:00|0] fqtys : -2 -> -4
+
+=== fl_unitconversion  (key: fproductid)
+  ~ [3] funit4 : 0 -> 21; funit4rate : 0 -> 2

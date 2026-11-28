@@ -1,0 +1,228 @@
+@model Manishee.Web.Controllers.VoucherFormViewModel
+@using System.Globalization
+@using System.Text.Json
+@using Manishee.Domain.Vouchers
+@* Journal, Contra, Opening Balance (frm_salinv voucherfdflg 18 / 19 / 22): number, date and Narration above a grid of
+   accounts with a debit or a credit each, laid out by Transaction Settings (VoucherGrid: the account, debit, credit and
+   extra columns with their captions, order, widths and views); no party, cash account, due date, currency or round off. *@
+@{
+    var input = Model.Input;
+    var s = Model.Settings;
+    var f = Model.Form;
+    var type = Model.Type;
+    var hs = s.Header;
+    string D(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "";
+    string N(double v) => v == 0 ? "" : v.ToString("0.######", CultureInfo.InvariantCulture);
+    GridColumn Synthetic(string db, string caption, GridRole role) => new(new VoucherColumn(0, db, caption, "Normal", 0, "", "", false, 0, ""), role);
+    // The grid's columns; the account, debit and credit are always on the line (a settings file hiding one still gets it).
+    var columns = VoucherGrid.Layout(s, type).Where(c => c.Role is GridRole.Number or GridRole.Party or GridRole.Debit or GridRole.Credit or GridRole.Extra).ToList();
+    var missing = new List<GridColumn>();
+    if (columns.All(c => c.Role != GridRole.Party)) missing.Add(Synthetic("fdebitacc", "Account", GridRole.Party));
+    if (columns.All(c => c.Role != GridRole.Debit)) missing.Add(Synthetic("fdebitamount", "Debit Amount", GridRole.Debit));
+    if (columns.All(c => c.Role != GridRole.Credit)) missing.Add(Synthetic("fcreditamount", "Credit Amount", GridRole.Credit));
+    columns.InsertRange(columns.Count > 0 && columns[0].Role == GridRole.Number ? 1 : 0, missing);
+    if (columns.All(c => c.Role != GridRole.Number))
+        columns.Insert(0, Synthetic("SNo", "#", GridRole.Number));
+    var debitIndex = columns.FindIndex(c => c.Role == GridRole.Debit);
+    var creditIndex = columns.FindIndex(c => c.Role == GridRole.Credit);
+    var lines = input.Lines.Count > 0 ? input.Lines : [new VoucherLineInput(), new VoucherLineInput()];
+    var numberLocked = Model.IsEdit || input.SuggestedNumber is not null;
+    var showCostCenter = hs.CostCenterMode is PlaceFieldMode.Normal or PlaceFieldMode.ReadOnly && f.CostCenters.Count > 0;
+    // Bill-wise adjustment of the first line (Frm_billadjustment flgchk 2): the form asks the server whether its account takes
+    // bills and which are open on the other side.
+    var calc = new
+    {
+        mustBalance = type.MustBalance,
+        billsUrl = Url.Action("Bills", type.Controller),
+        voucherId = input.Id,
+        adjustments = input.Adjustments.Select(a => new { billNo = a.BillNo, amount = a.Amount })
+    };
+    var billError = ViewData.ModelState.TryGetValue("Input.Adjustments", out var ae) && ae.Errors.Count > 0 ? ae.Errors[0].ErrorMessage : null;
+
+    string AccountText(VoucherLineInput l) =>
+        l.PartyText ?? (l.PartyId != 0 ? f.Parties.Where(p => p.Id == l.PartyId).Select(p => p.Text).FirstOrDefault() ?? "" : "");
+
+    // template: the blank row "+ Add line" copies (no validation messages, data-name instead of name).
+    async Task Line(VoucherLineInput l, int i, bool template = false)
+    {
+        var at = $"Input.Lines[{i}]";
+        string? Name(string field) => template ? null : $"{at}.{field}";
+        string? Data(string field) => template ? field : null;
+        <tr class="line">
+            @foreach (var c in columns)
+            {
+                var mand = c.Mandatory ? " mandatory" : "";
+                switch (c.Role)
+                {
+                    case GridRole.Number:
+                        <td class="text-center small text-muted line-no">@(i + 1)</td>
+                        break;
+                    case GridRole.Party:
+                        <td>
+                            <input name="@Name("PartyText")" data-name="@Data("PartyText")" value="@(template ? "" : AccountText(l))" list="accounts-list" class="form-control form-control-sm account mandatory"
+                                   placeholder="Type to search..." autocomplete="off" aria-label="@c.Caption" readonly="@c.ReadOnly" />
+                            @if (!template) { @Html.ValidationMessage($"{at}.PartyText", new { @class = "text-danger small" }) }
+                        </td>
+                        break;
+                    case GridRole.Debit:
+                        <td>
+                            <input name="@Name("Debit")" data-name="@Data("Debit")" value="@(template ? "" : N(l.Debit))" class="form-control form-control-sm text-end debit@(mand)" inputmode="decimal" aria-label="@c.Caption" readonly="@c.ReadOnly" />
+                            @if (!template) { @Html.ValidationMessage($"{at}.Debit", new { @class = "text-danger small" }) }
+                        </td>
+                        break;
+                    case GridRole.Credit:
+                        <td>
+                            <input name="@Name("Credit")" data-name="@Data("Credit")" value="@(template ? "" : N(l.Credit))" class="form-control form-control-sm text-end credit@(mand)" inputmode="decimal" aria-label="@c.Caption" readonly="@c.ReadOnly" />
+                        </td>
+                        break;
+                    case GridRole.Extra:
+                        var ename = $"Extras[{c.DbName}]";
+                        <td>
+                            <partial name="_VoucherExtraField" model="@(new Manishee.Web.Controllers.ExtraFieldCell(c, Name(ename), Data(ename), template ? "" : l.Extras.TryGetValue(c.DbName, out var ev) ? ev : "",
+                                Model.GridOptions.TryGetValue(c.Setting.Order, out var go) ? go : [], Compact: true))" />
+                            @if (!template) { @Html.ValidationMessage($"{at}.{ename}", new { @class = "text-danger small" }) }
+                        </td>
+                        break;
+                }
+            }
+            <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 remove" title="Remove line" aria-label="Remove line">&times;</button></td>
+        </tr>
+        await Task.CompletedTask;
+    }
+}
+
+<partial name="_VoucherFormTitle" model="Model" />
+<partial name="_VoucherErrorDialog" />
+
+<form asp-action="@(Model.IsEdit ? "Edit" : "Create")" asp-route-id="@(Model.IsEdit ? input.Id : null)" method="post" id="voucher-form" autocomplete="off">
+    @* Hidden on these vouchers (frm_salinv): currency, place of supply, price book, payment terms, due date, round off. *@
+    <input type="hidden" name="Input.CurrencyId" value="@input.CurrencyId" />
+    <input type="hidden" name="Input.PlaceOfSupplyId" value="@input.PlaceOfSupplyId" />
+    <input type="hidden" name="Input.PriceBookId" value="@input.PriceBookId" />
+    <input type="hidden" name="Input.DueDate" value="@D(input.Date)" />
+
+    <div class="row g-2 mb-3" style="max-width:60rem">
+        <div class="col-sm-6 col-lg-3">
+            @* Read-only: numbered from the FinancialYear Setting's series; typed only when the voucher has no series. *@
+            <label for="Input_Number" class="form-label small mb-1">@type.NumberLabel@(numberLocked ? "" : " *")</label>
+            <input id="Input_Number" name="Input.Number" value="@input.Number" class="form-control form-control-sm @(numberLocked ? "" : "mandatory")" maxlength="50" readonly="@numberLocked"
+                   title="@(Model.IsEdit ? null : numberLocked ? "Assigned automatically from the numbering series when you save" : "No numbering series is set for this voucher in FinancialYear Setting: enter the number")"
+                   placeholder="@(numberLocked ? "Next number" : "Enter number")" />
+            <input type="hidden" name="Input.SuggestedNumber" value="@input.SuggestedNumber" />
+            @Html.ValidationMessage("Input.Number", new { @class = "text-danger small" })
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <label for="Input_Date" class="form-label small mb-1">Date *</label>
+            @* Opening Balance: the day before the financial year, not editable (GetPreviousDateFromFinYear); finvoicedate "1" too. *@
+            <input id="Input_Date" name="Input.Date" type="date" value="@D(input.Date)" max="@D(DateTime.Today)" class="form-control form-control-sm mandatory" required
+                   readonly="@(type.FixedOpeningDate || hs.DateReadOnly)" title="@(type.FixedOpeningDate ? "Opening balances are dated the day before the financial year starts" : null)" />
+            @Html.ValidationMessage("Input.Date", new { @class = "text-danger small" })
+        </div>
+        @if (showCostCenter)
+        {
+            <div class="col-sm-6 col-lg-3">
+                <label for="Input_CostCenterId" class="form-label small mb-1">Cost Center</label>
+                <select id="Input_CostCenterId" name="@(hs.CostCenterMode == PlaceFieldMode.ReadOnly ? null : "Input.CostCenterId")" class="form-select form-select-sm" disabled="@(hs.CostCenterMode == PlaceFieldMode.ReadOnly)">
+                    <option value="0">(none)</option>
+                    @foreach (var c in f.CostCenters) { <option value="@c.Id" selected="@(c.Id == input.CostCenterId)">@c.Name</option> }
+                </select>
+                @if (hs.CostCenterMode == PlaceFieldMode.ReadOnly) { <input type="hidden" name="Input.CostCenterId" value="@input.CostCenterId" /> }
+                @Html.ValidationMessage("Input.CostCenterId", new { @class = "text-danger small" })
+            </div>
+        }
+        else
+        {
+            <input type="hidden" name="Input.CostCenterId" value="@input.CostCenterId" />
+        }
+        @* The order no box is "Narration" (lab_customer_order_no.Text); fcustomerorderno "1" disables it. *@
+        <div class="col-12">
+            <label for="Input_CustomerOrderNo" class="form-label small mb-1">@type.OrderNoLabel</label>
+            <input id="Input_CustomerOrderNo" name="Input.CustomerOrderNo" value="@input.CustomerOrderNo" class="form-control form-control-sm" maxlength="100" readonly="@hs.OrderNoReadOnly" />
+            @Html.ValidationMessage("Input.CustomerOrderNo", new { @class = "text-danger small" })
+        </div>
+    </div>
+
+    <datalist id="accounts-list">
+        @foreach (var p in f.Parties) { <option value="@p.Text" data-id="@p.Id"></option> }
+    </datalist>
+    <div class="table-responsive mb-2" style="max-width:80rem">
+        <table class="table table-sm table-bordered align-middle mb-0 voucher-lines" id="journal-lines">
+            <thead class="table-light small">
+                <tr>
+                    @foreach (var c in columns)
+                    {
+                        var numeric = c.Role is GridRole.Debit or GridRole.Credit;
+                        var required = c.Role == GridRole.Party || (c.Mandatory && c.Role != GridRole.Number);
+                        <th class="@(numeric ? "text-end" : c.Role == GridRole.Number ? "text-center" : "") text-nowrap" style="min-width:@(c.Role == GridRole.Number ? 42 : 100 * c.Width)px">@c.Caption@(required ? " *" : "")</th>
+                    }
+                    <th style="width:2.5rem"><span class="visually-hidden">Remove</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < lines.Count; i++)
+                {
+                    await Line(lines[i], i);
+                }
+            </tbody>
+            <tfoot class="small">
+                <tr>
+                    @for (var k = 0; k < columns.Count; k++)
+                    {
+                        if (k == debitIndex) { <td class="text-end fw-semibold" id="total-debit"></td> }
+                        else if (k == creditIndex) { <td class="text-end fw-semibold" id="total-credit"></td> }
+                        else if (k == Math.Min(debitIndex, creditIndex) - 1) { <th class="text-end fw-normal">Total</th> }
+                        else { <td></td> }
+                    }
+                    <td></td>
+                </tr>
+                <tr><td colspan="@(columns.Count + 1)" id="total-difference" class="text-nowrap"></td></tr>
+            </tfoot>
+        </table>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary mb-3" id="add-line">+ Add line</button>
+    @if (type.BalancingAccount != 0)
+    {
+        <p class="small text-muted">Each line is posted against the Opening Balance Control A/c; debits and credits need not be equal.</p>
+    }
+
+    @* Shown when line 1 is a customer / supplier account with an amount (only the first line may hold one). *@
+    <section id="bills" class="mb-3" aria-labelledby="bills-title" hidden="@(billError is null)">
+        <h2 id="bills-title" class="h6 mb-1">Bill adjustment</h2>
+        <p class="small text-muted mb-2">Line 1 <span id="bills-side"></span> <span id="bills-account" class="fw-semibold"></span>: adjust its open bills; what is left is a new reference or on account.</p>
+        @if (billError is not null)
+        {
+            <div class="alert alert-danger py-1 small" role="alert">@billError</div>
+        }
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-1" style="max-width:48rem">
+                <thead class="small"><tr><th>Bill</th><th>Date</th><th>Due</th><th class="text-end">Pending</th><th class="text-end">Adjust</th></tr></thead>
+                <tbody id="bill-rows"><tr><td colspan="5" class="small text-muted">Loading open bills...</td></tr></tbody>
+            </table>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-3 small">
+            <span>Not adjusted: <span id="new-reference" class="fw-semibold"></span></span>
+            <div class="form-check form-check-inline mb-0">
+                <input class="form-check-input" type="radio" name="Input.RemainderOnAccount" id="rem-newref" value="false" checked="@(!input.RemainderOnAccount)" />
+                <label class="form-check-label" for="rem-newref">New reference</label>
+            </div>
+            <div class="form-check form-check-inline mb-0">
+                <input class="form-check-input" type="radio" name="Input.RemainderOnAccount" id="rem-onacc" value="true" checked="@input.RemainderOnAccount" />
+                <label class="form-check-label" for="rem-onacc">On account</label>
+            </div>
+        </div>
+    </section>
+
+    <partial name="_VoucherCustomFields" model="Model" />
+
+    @if (Model.EDocState.Any)
+    {
+        <partial name="_VoucherEDocuments" model="Model" />
+    }
+</form>
+
+<template id="line-template">
+    @{ await Line(new VoucherLineInput(), 0, template: true); }
+</template>
+
+<script id="voucher-calc" type="application/json">@Html.Raw(JsonSerializer.Serialize(calc))</script>
+<script src="~/js/journal-form.js" asp-append-version="true"></script>

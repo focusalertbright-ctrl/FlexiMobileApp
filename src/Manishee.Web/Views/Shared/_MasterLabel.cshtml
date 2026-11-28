@@ -1,0 +1,15 @@
+@model Manishee.Web.Infrastructure.MasterLabel
+@* frm_salinv: clicking a field's label opens its master in a window - a new record, or the one selected - and the saved
+   record is put into the field (voucher-form.js). Plain text for users who may neither add nor edit that master. *@
+@if (CurrentUser.HasRight(Model.Module, "add") || CurrentUser.HasRight(Model.Module, "edit"))
+{
+    @* Out of the Tab order (tabindex -1): Tab and Enter go from box to box; the master opens by clicking the label or
+       with Ctrl+E in the box. *@
+    <a href="#" class="master-link" tabindex="-1" data-target="@Model.Target" data-new="@Url.Action("Create", Model.Controller, Model.CreateValues)"
+       data-edit="@Url.Action("Edit", Model.Controller, new { id = "__id__", popup = 1 })"
+       title="Add a new @Model.Text.TrimEnd(' ', '*').ToLowerInvariant(), or open the selected one (Ctrl+E in the box)">@Model.Text</a>
+}
+else
+{
+    @Model.Text
+}

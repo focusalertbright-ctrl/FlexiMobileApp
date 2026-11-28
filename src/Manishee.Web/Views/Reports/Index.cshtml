@@ -1,0 +1,371 @@
+@model Manishee.Web.Controllers.VoucherReportViewModel
+@using Manishee.Domain.Reports
+@using Manishee.Domain.Vouchers
+@{
+    var report = Model.Report;
+    var type = report.Type;
+    var f = report.Filter;
+    var r = report.Result;
+    // Cash and journal-kind vouchers have no product or warehouse to filter by.
+    var cash = type.Kind != VoucherKind.Inventory;
+    var query = new Dictionary<string, string?>
+    {
+        ["mode"] = report.Mode.ToString(), ["from"] = f.From.ToString("yyyy-MM-dd"), ["to"] = f.To.ToString("yyyy-MM-dd"),
+        ["debit"] = f.DebitId.ToString(), ["credit"] = f.CreditId.ToString(), ["product"] = f.ProductId.ToString(),
+        ["costCenter"] = f.CostCenterId.ToString(), ["warehouse"] = f.WarehouseId.ToString()
+    };
+    if (f.SuspendedOnly)
+        query["suspended"] = "true";
+    // Period presets (Manishee.Web.Infrastructure.ReportPeriods); the choice rides along in "range".
+    var ranges = Manishee.Web.Infrastructure.ReportPeriods.Ranges;
+    var rangeParam = Context.Request.Query["range"].ToString();
+    // No dates asked for means the financial year (the controller's default).
+    var range = Manishee.Web.Infrastructure.ReportPeriods.IsKnown(rangeParam) ? rangeParam
+        : !Context.Request.Query.ContainsKey("from") && !Context.Request.Query.ContainsKey("to") ? "fy" : "range";
+    query["range"] = range;
+    // Drilled into from another report: "back" is that report's address (local only). Paging, rows per page and the
+    // filters keep it, so Back always returns to the level this one was opened from.
+    var backParam = Context.Request.Query["back"].ToString();
+    var back = Url.IsLocalUrl(backParam) ? backParam : null;
+    if (back is not null)
+        query["back"] = back;
+    string ExportUrl(string format) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Content($"~/Reports/{Model.TypeKey}/Export"),
+        new Dictionary<string, string?>(query) { ["format"] = format });
+    // Paging keeps the filters; the export above always has every row.
+    var pageSize = Model.PageSize;
+    var skip = (Model.Page - 1) * pageSize;
+    var pageRows = r.Rows.Skip(skip).Take(pageSize).ToList();
+    // Drill-down (double-click a row): summary by master -> month-wise for that master; month or week -> voucher-wise
+    // for its days; year -> month-wise for that year; voucher -> its entry form (the view without the Edit right).
+    // The other filters stay; the days never go beyond the report's period.
+    var canEdit = CurrentUser.HasRight(type.RightsItem, "edit");
+    string? DrillUrl(Manishee.Domain.Reports.VoucherReportRow row)
+    {
+        // The voucher comes back here (this report, its filters and page) on Cancel or after saving.
+        if (row.VoucherId is { } id)
+            return Url.Action(canEdit ? "Edit" : "Details", type.Controller, new { id, returnUrl = Context.Request.Path + Context.Request.QueryString });
+        if (row.Group is not { } g)
+            return null;
+        // The next level comes back to this one (this report as shown: its view, filters and page).
+        var q = new Dictionary<string, string?>(query) { ["size"] = pageSize.ToString(), ["back"] = Context.Request.Path + Context.Request.QueryString };
+        if (g.MasterId > 0)
+        {
+            var field = report.Mode switch
+            {
+                VoucherReportMode.Party => "debit", VoucherReportMode.Account => "credit", VoucherReportMode.Product => "product",
+                VoucherReportMode.CostCenter => "costCenter", VoucherReportMode.Warehouse => "warehouse", _ => null
+            };
+            if (field is null) return null;
+            q[field] = g.MasterId.ToString();
+            q["mode"] = VoucherReportMode.Month.ToString();
+        }
+        else if (g.From is { } from && g.To is { } to)
+        {
+            if (!report.AllDates)
+            {
+                from = from < f.From ? f.From : from;
+                to = to > f.To ? f.To : to;
+            }
+            q["from"] = from.ToString("yyyy-MM-dd");
+            q["to"] = to.ToString("yyyy-MM-dd");
+            q["range"] = "range";
+            q["mode"] = (report.Mode == VoucherReportMode.Year ? VoucherReportMode.Month : VoucherReportMode.Voucher).ToString();
+        }
+        else
+            return null;
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Content($"~/Reports/{Model.TypeKey}"), q);
+    }
+    string DrillHint() => report.Mode switch
+    {
+        VoucherReportMode.Voucher or VoucherReportMode.Detail => canEdit ? "Double-click to open the voucher entry" : "Double-click to open the voucher",
+        VoucherReportMode.Month or VoucherReportMode.Week => "Double-click to see its vouchers",
+        _ => "Double-click to see it month-wise"
+    };
+    string PageUrl(int p) => Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Content($"~/Reports/{Model.TypeKey}"),
+        new Dictionary<string, string?>(query) { ["page"] = p.ToString(), ["size"] = pageSize.ToString() });
+    async Task Options(string name, string label, int value, IReadOnlyList<Manishee.Data.Reports.ReportFilterOption> items)
+    {
+        <div class="col-md-6 col-lg-3">
+            <label for="filter-@name" class="form-label small mb-1">@label</label>
+            <select id="filter-@name" name="@name" class="form-select form-select-sm" data-searchable>
+                <option value="0">(all)</option>
+                @foreach (var o in items)
+                {
+                    <option value="@o.Id" selected="@(o.Id == value)">@(o.IsGroup ? o.Name + " (group)" : o.Name)</option>
+                }
+            </select>
+        </div>
+        await Task.CompletedTask;
+    }
+    string Period() => report.AllDates ? "all years" : $"{f.From:dd-MM-yyyy} to {f.To:dd-MM-yyyy}";
+    var SettingsUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Content($"~/Reports/{Model.TypeKey}/Settings"),
+        new Dictionary<string, string?> { ["mode"] = report.Mode.ToString(), ["returnUrl"] = Context.Request.Path + Context.Request.QueryString });
+}
+
+@* Printed copy only: the company, and who printed it and when (the time is set as the page prints). *@
+<div class="d-none d-print-flex justify-content-between align-items-baseline border-bottom mb-2 pb-1">
+    <span class="fw-bold fs-5">@(User.FindFirst(Manishee.Web.Infrastructure.ManisheeClaims.CompanyName)?.Value)</span>
+    <span class="small text-muted">Printed by @User.Identity?.Name on <span id="printed-at">@DateTime.Now.ToString("dd-MM-yyyy hh:mm tt", System.Globalization.CultureInfo.InvariantCulture)</span></span>
+</div>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <div>
+        <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="type.Controller" />@type.Title Report</h1>
+        <div class="text-muted small">@VoucherReportModes.Title(report.Mode, type) · @Period()@(f.SuspendedOnly ? " · suspended only" : "") · @r.Rows.Count row(s)</div>
+    </div>
+    <div class="d-flex gap-2 d-print-none">
+        @if (back is not null)
+        {
+            <a href="@back" class="btn btn-sm btn-outline-primary btn-with-icon" title="Back to the report this was opened from">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Back)Back</a>
+        }
+        @* Icon-only buttons; the title shows the name on hover and names the button for screen readers. *@
+        <button type="button" id="toggle-filters" class="btn btn-sm btn-outline-secondary btn-icon" data-bs-toggle="collapse" data-bs-target="#report-filters"
+                aria-expanded="true" aria-controls="report-filters" title="Hide filters" aria-label="Hide filters">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Filter)</button>
+        @if (r.Chart is not null && r.Rows.Count > 0 && r.Columns.Count > 0)
+        {
+            @* The graph is hidden until asked for; it opens hidden again on every report. *@
+            <button type="button" id="toggle-chart" class="btn btn-sm btn-outline-secondary btn-icon" data-bs-toggle="collapse" data-bs-target="#report-chart-card"
+                    aria-expanded="false" aria-controls="report-chart-card" title="Show graph" aria-label="Show graph">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Chart)</button>
+        }
+        <div class="dropdown">
+            <button type="button" class="btn btn-sm btn-outline-secondary btn-icon dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                    title="Export" aria-label="Export">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Export)</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="@ExportUrl("xlsx")" data-download>Excel (.xlsx)</a></li>
+                <li><a class="dropdown-item" href="@ExportUrl("pdf")" data-download>PDF</a></li>
+                <li><a class="dropdown-item" href="@ExportUrl("csv")" data-download>CSV</a></li>
+            </ul>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary btn-icon" onclick="window.print()" title="Print" aria-label="Print">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Print)</button>
+        @if (Model.CanEditSettings)
+        {
+            @* The desktop's "Setting" (Administrator only): this view's columns; Close there comes back to this report. *@
+            <a href="@SettingsUrl" class="btn btn-sm btn-outline-secondary btn-icon" title="Setting" aria-label="Setting">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Settings)</a>
+        }
+        @* Close leaves the report for the home page, whatever level it was drilled to. *@
+        <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-secondary btn-with-icon" title="Close the report">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Cancel)Close</a>
+    </div>
+</div>
+
+@* Filter panel: hideable so the report grid gets the height; the choice is remembered in this browser. *@
+<div id="report-filters" class="collapse show d-print-none">
+<script>try { if (localStorage.getItem("manishee.reportFilters") === "hidden") { document.getElementById("report-filters").classList.remove("show"); document.body.classList.add("report-filters-hidden"); } } catch { }</script>
+<form method="get" action="@Url.Content($"~/Reports/{Model.TypeKey}")" class="report-filters border rounded p-2 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-6 col-lg-3">
+            <label for="filter-mode" class="form-label small mb-1">View</label>
+            <select id="filter-mode" name="mode" class="form-select form-select-sm">
+                @foreach (var m in VoucherReportModes.For(type))
+                {
+                    <option value="@m" selected="@(m == report.Mode)">@VoucherReportModes.Title(m, type)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <label for="filter-range" class="form-label small mb-1">Period</label>
+            <select id="filter-range" name="range" class="form-select form-select-sm" data-year-start="@Model.YearStart.ToString("yyyy-MM-dd")">
+                @foreach (var (key, label) in ranges)
+                {
+                    <option value="@key" selected="@(key == range)">@label</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-lg-2">
+            <label for="filter-from" class="form-label small mb-1">From</label>
+            <input id="filter-from" name="from" type="date" value="@f.From.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-lg-2">
+            <label for="filter-to" class="form-label small mb-1">To</label>
+            <input id="filter-to" name="to" type="date" value="@f.To.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-6 col-lg-2">
+            <input type="hidden" name="size" value="@pageSize" />
+            @if (back is not null)
+            {
+                <input type="hidden" name="back" value="@back" />
+            }
+            <button type="submit" class="btn btn-sm btn-primary w-100">Show</button>
+        </div>
+        @{ await Options("debit", VoucherReportModes.DebitLabel(type), f.DebitId, Model.Debits); }
+        @{ await Options("credit", VoucherReportModes.CreditLabel(type), f.CreditId, Model.Credits); }
+        @if (!cash)
+        {
+            await Options("product", "Product", f.ProductId, Model.Products);
+        }
+        @{ await Options("costCenter", "Cost Center", f.CostCenterId, Model.CostCenters); }
+        @if (!cash)
+        {
+            await Options("warehouse", "Warehouse", f.WarehouseId, Model.Warehouses);
+        }
+        <div class="col-md-6 col-lg-3">
+            <div class="form-check mb-1">
+                <input id="filter-suspended" name="suspended" type="checkbox" value="true" class="form-check-input" checked="@f.SuspendedOnly" />
+                <label for="filter-suspended" class="form-check-label small">Suspended only</label>
+            </div>
+        </div>
+    </div>
+    @if (report.AllDates)
+    {
+        <p class="small text-muted mb-0 mt-2">The year-wise view covers every financial year (April to March); the dates are not applied.</p>
+    }
+</form>
+</div>
+
+@section Scripts {
+    @if (r.Chart is not null && r.Rows.Count > 0 && r.Columns.Count > 0)
+    {
+        <script src="~/lib/chart.js/chart.umd.min.js"></script>
+        <script src="~/js/report-chart.js" asp-append-version="true"></script>
+    }
+    @* Printed time, period presets, the filter panel and double-click drill-down. *@
+    <script src="~/js/report-page.js" asp-append-version="true"></script>
+}
+
+@if (r.Columns.Count == 0)
+{
+    <div class="alert alert-warning" role="alert">
+        No report columns are set up for this view@(Model.CanEditSettings ? "" : " (the Administrator sets them in the report's Setting)").
+        @if (Model.CanEditSettings)
+        {
+            <a href="@SettingsUrl" class="alert-link">Set them up</a>
+        }
+    </div>
+}
+else if (r.Rows.Count == 0)
+{
+    <div class="alert alert-info" role="status">No @type.Title.ToLowerInvariant() for the selected period and filters.</div>
+}
+else
+{
+    @* Summary views: a graph of every row (all pages) by value, or by quantity on inventory vouchers; shown with the toolbar's graph button. *@
+    @if (r.Chart is { } chart)
+    {
+        <div id="report-chart-card" class="card mb-3 report-chart collapse">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-1">
+                <span class="fw-semibold small" id="report-chart-title">@VoucherReportModes.Title(report.Mode, type)</span>
+                <div class="d-flex align-items-center gap-2 d-print-none">
+                    @if (chart.HasQuantity)
+                    {
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Graph by">
+                            <input type="radio" class="btn-check" name="chart-measure" id="chart-value" value="value" autocomplete="off" checked />
+                            <label class="btn btn-outline-primary" for="chart-value">Value</label>
+                            <input type="radio" class="btn-check" name="chart-measure" id="chart-quantity" value="quantity" autocomplete="off" />
+                            <label class="btn btn-outline-primary" for="chart-quantity">Quantity</label>
+                        </div>
+                    }
+                    @* The graph as shown (value or quantity): an image from the screen, or a PDF with the report's heading. *@
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-sm btn-outline-secondary btn-icon dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                                title="Export graph" aria-label="Export graph">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Export)</button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><button type="button" class="dropdown-item" id="chart-png">Image (.png)</button></li>
+                            <li><a class="dropdown-item" id="chart-pdf" data-download
+                                   href="@Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(Url.Content($"~/Reports/{Model.TypeKey}/ExportChart"), new Dictionary<string, string?>(query) { ["measure"] = "value" })">PDF</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body py-2">
+                <div class="report-chart-box"><canvas id="report-chart" role="img" aria-labelledby="report-chart-title"></canvas></div>
+            </div>
+        </div>
+        <script id="report-chart-data" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            company = User.FindFirst(Manishee.Web.Infrastructure.ManisheeClaims.CompanyName)?.Value ?? "",
+            user = User.Identity?.Name ?? "",
+            title = $"{type.Title} Report · {VoucherReportModes.Title(report.Mode, type)} · {Period()}",
+            file = $"{type.Title.Replace(" ", "")}-{VoucherReportModes.Key(report.Mode)}-{(report.AllDates ? "all-years" : $"{f.From:yyyyMMdd}-{f.To:yyyyMMdd}")}-graph",
+            byPeriod = chart.ByPeriod,
+            labels = chart.Points.Select(p => p.Label),
+            value = chart.Points.Select(p => p.Value),
+            quantity = chart.HasQuantity ? chart.Points.Select(p => p.Quantity) : null
+        }))</script>
+    }
+    <div class="table-responsive report-table">
+        <table class="table table-sm table-bordered table-hover align-middle mb-0" id="report">
+            <thead class="table-light">
+                <tr>
+                    <th class="small">S.No</th>
+                    @for (var i = 0; i < r.Columns.Count; i++)
+                    {
+                        @* The setting's width (fwidth, pixels) is the column's least width. *@
+                        <th class="small @(r.IsNumeric(i) ? "text-end" : "")" style="@(r.Columns[i].Width is { } w ? $"min-width:{w}px" : null)">@r.Columns[i].Label</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @* Serial numbers run on across pages, as in the registers. *@
+                @foreach (var (row, n) in pageRows.Select((row, n) => (row, n)))
+                {
+                    var drill = DrillUrl(row);
+                    <tr class="@(drill is null ? "" : "drill-row")" data-href="@drill" tabindex="@(drill is null ? null : "0")" title="@(drill is null ? null : DrillHint())">
+                        <td class="text-muted">@(skip + n + 1)</td>
+                        @for (var i = 0; i < row.Cells.Count; i++)
+                        {
+                            var cell = row.Cells[i];
+                            <td class="@(cell.Number is not null ? "text-end text-nowrap" : "")" title="@(cell.Number is null && cell.Text.Length > 30 ? cell.Text : null)">
+                                @if (i == 0 && row.VoucherId is { } id && report.Mode is VoucherReportMode.Voucher or VoucherReportMode.Detail)
+                                {
+                                    <a asp-controller="@type.Controller" asp-action="Details" asp-route-id="@id" class="d-print-none-link">@cell.Text</a>
+                                }
+                                else
+                                {
+                                    @cell.Text
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+            @if (r.Totals.Any(t => t is not null))
+            {
+                <tfoot>
+                    <tr class="table-light fw-semibold">
+                        <td title="All @r.Rows.Count row(s), every page">Total</td>
+                        @for (var i = 0; i < r.Totals.Count; i++)
+                        {
+                            var t = r.Totals[i];
+                            <td class="@(t is not null ? "text-end text-nowrap" : "")">@(t?.Text ?? "")</td>
+                        }
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-3 mt-2 d-print-none">
+        @if (Model.PageCount > 1)
+        {
+            <nav aria-label="Pages" class="d-flex flex-wrap align-items-center gap-2">
+                <span class="text-muted small">@(skip + 1)-@(skip + pageRows.Count) of @r.Rows.Count</span>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="@PageUrl(1)">First</a></li>
+                    <li class="page-item @(Model.Page <= 1 ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.Page - 1)">Previous</a></li>
+                    <li class="page-item disabled"><span class="page-link">Page @Model.Page of @Model.PageCount</span></li>
+                    <li class="page-item @(Model.Page >= Model.PageCount ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.Page + 1)">Next</a></li>
+                    <li class="page-item @(Model.Page >= Model.PageCount ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.PageCount)">Last</a></li>
+                </ul>
+            </nav>
+        }
+        else
+        {
+            <span class="text-muted small">@r.Rows.Count row(s)</span>
+        }
+        @if (r.Rows.Count > Manishee.Services.Vouchers.VoucherViewService.PageSizes[0])
+        {
+            @* Rows per page: changing it goes back to page 1 with the same filters. *@
+            <form method="get" action="@Url.Content($"~/Reports/{Model.TypeKey}")" class="d-flex align-items-center gap-2 ms-auto">
+                @foreach (var (k, v) in query)
+                {
+                    <input type="hidden" name="@k" value="@v" />
+                }
+                <label for="page-size" class="small text-muted text-nowrap mb-0">Rows per page</label>
+                <select id="page-size" name="size" class="form-select form-select-sm w-auto" onchange="this.form.requestSubmit()">
+                    @foreach (var n in Manishee.Services.Vouchers.VoucherViewService.PageSizes)
+                    {
+                        <option value="@n" selected="@(n == pageSize)">@n</option>
+                    }
+                </select>
+                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button></noscript>
+            </form>
+        }
+    </div>
+}

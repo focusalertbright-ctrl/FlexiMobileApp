@@ -1,0 +1,227 @@
+@model Manishee.Web.Controllers.GstConfigurationViewModel
+@using Manishee.Domain.Gst
+@{
+    // frm_gstconfiguration: tabs Company Details, VoucherType, Details, Miscellaneous, E_WayBill, E-Invoice; one Save for all
+    // but VoucherType, whose rows have their own New / Edit / Delete (frm_gstfield).
+    var c = Model.Configuration.Company;
+    var input = Model.Input;
+    string? Error(string key) => ViewData.ModelState.TryGetValue("Input." + key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+    string Invalid(string key) => Error(key) is null ? "" : " is-invalid";
+    string? MapError(string key) => ViewData.ModelState.TryGetValue("Mapping." + key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+    (string Id, string Title)[] tabs = [("company", "Company Details"), ("vouchers", "VoucherType"), ("details", "Details"), ("misc", "Miscellaneous"), ("eway", "E_WayBill"), ("einvoice", "E-Invoice")];
+    string Active(string id) => Model.Tab == id ? "show active" : "";
+    var mapping = Model.Mapping;
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("GstConfiguration")" />GST Configuration</h1>
+    <div class="d-flex gap-2">
+        <button type="submit" form="gst-form" class="btn btn-primary">Save</button>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+@{
+    async Task Text(string key, string label, string? value, bool required = false, int max = 100, string type = "text", string? mode = null)
+    {
+        <div class="col-sm-6 col-lg-4">
+            <label for="g-@key" class="form-label small mb-1">@label@(required ? " *" : "")</label>
+            <input id="g-@key" name="Input.@key" value="@value" type="@type" maxlength="@max" inputmode="@mode" form="gst-form"
+                   class="form-control form-control-sm@(required ? " mandatory" : "")@Invalid(key)" />
+            @if (Error(key) is { } e) { <div class="invalid-feedback">@e</div> }
+        </div>
+        await Task.CompletedTask;
+    }
+    async Task Check(string key, string label, bool value)
+    {
+        <div class="form-check mb-2">
+            <input id="g-@key" name="Input.@key" type="checkbox" value="true" class="form-check-input" checked="@value" form="gst-form" />
+            <input type="hidden" name="Input.@key" value="false" form="gst-form" />
+            <label for="g-@key" class="form-check-label">@label</label>
+        </div>
+        await Task.CompletedTask;
+    }
+    async Task ReadOnly(string label, string? value)
+    {
+        <div class="col-sm-6 col-lg-4">
+            <label class="form-label small mb-1">@label</label>
+            <input class="form-control form-control-sm" value="@value" readonly tabindex="-1" aria-label="@label" />
+        </div>
+        await Task.CompletedTask;
+    }
+}
+
+<form method="post" asp-action="Index" id="gst-form" autocomplete="off">
+    <input type="hidden" name="tab" id="gst-tab" value="@Model.Tab" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+</form>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    @foreach (var (id, title) in tabs)
+    {
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(Model.Tab == id ? "active" : "")" id="tab-@id" data-bs-toggle="tab" data-bs-target="#pane-@id" data-tab="@id"
+                    type="button" role="tab" aria-controls="pane-@id" aria-selected="@(Model.Tab == id ? "true" : "false")">@title</button>
+        </li>
+    }
+</ul>
+
+<div class="tab-content" style="max-width:64rem">
+    <div class="tab-pane fade @Active("company")" id="pane-company" role="tabpanel" aria-labelledby="tab-company" tabindex="0">
+        <p class="small text-muted">Taken from the company when the configuration was created; change the company in Company › Edit Company.</p>
+        <div class="row g-2 mb-3">
+            @{ await ReadOnly("Name", c.Name); }
+            @{ await Text("LegalName", "Legal Name", input.LegalName, required: true, max: 255); }
+            @{ await ReadOnly("GSTIN", c.Gstin); }
+            @{ await ReadOnly("GST Registration Date", c.GstDate?.ToString("dd-MM-yyyy")); }
+            @{ await ReadOnly("State Name", c.State); }
+            @{ await ReadOnly("PIN", c.Pin); }
+            @{ await ReadOnly("Aggregate Turn Over (Last FY)", c.Turnover.ToString("0.##")); }
+            @{ await ReadOnly("PAN", c.Pan); }
+            @{ await ReadOnly("Type Of Taxpayer", c.Taxpayer); }
+            @{ await ReadOnly("Type Of Signature: PAN", c.Pan); }
+        </div>
+    </div>
+
+    <div class="tab-pane fade @Active("vouchers")" id="pane-vouchers" role="tabpanel" aria-labelledby="tab-vouchers" tabindex="0">
+        <div class="d-flex gap-2 mb-2">
+            <a asp-action="Index" asp-route-newMapping="true" class="btn btn-sm btn-outline-primary">New</a>
+        </div>
+        @if (mapping is not null)
+        {
+            var editing = mapping.Id > 0;
+            <form method="post" asp-action="SaveMapping" class="card card-body mb-3" style="max-width:48rem">
+                <h2 class="h6">@(editing ? "Edit" : "New") voucher type</h2>
+                <input type="hidden" name="id" value="@mapping.Id" />
+                <div class="row g-2">
+                    <div class="col-sm-4">
+                        <label for="m-vtype" class="form-label small mb-1">VoucherType *</label>
+                        @if (editing)
+                        {
+                            <input type="hidden" name="voucherType" value="@mapping.VoucherType" />
+                        }
+                        <select id="m-vtype" name="voucherType" class="form-select form-select-sm mandatory@(MapError("VoucherType") is null ? "" : " is-invalid")" disabled="@editing">
+                            <option value="0">Select...</option>
+                            @foreach (var v in Model.VoucherTypes) { <option value="@v.Id" selected="@(v.Id == mapping.VoucherType)">@v.Name</option> }
+                        </select>
+                        @if (MapError("VoucherType") is { } ev) { <div class="invalid-feedback">@ev</div> }
+                    </div>
+                    <div class="col-sm-4">
+                        <label for="m-btype" class="form-label small mb-1">BusinessType *</label>
+                        @if (editing)
+                        {
+                            <input type="hidden" name="businessType" value="@mapping.BusinessType" />
+                        }
+                        <select id="m-btype" name="businessType" class="form-select form-select-sm mandatory@(MapError("BusinessType") is null ? "" : " is-invalid")" disabled="@editing">
+                            <option value="">Select...</option>
+                            @foreach (var b in GstMappingOptions.BusinessTypes) { <option selected="@(b == mapping.BusinessType)">@b</option> }
+                        </select>
+                        @if (MapError("BusinessType") is { } eb) { <div class="invalid-feedback">@eb</div> }
+                    </div>
+                    <div class="col-sm-4">
+                        <label for="m-nature" class="form-label small mb-1">Nature Of Document *</label>
+                        <select id="m-nature" name="natureOfDocument" class="form-select form-select-sm mandatory@(MapError("NatureOfDocument") is null ? "" : " is-invalid")">
+                            <option value="">Select...</option>
+                            @foreach (var n in GstMappingOptions.NaturesOfDocument) { <option selected="@(n == mapping.NatureOfDocument)">@n</option> }
+                        </select>
+                        @if (MapError("NatureOfDocument") is { } en) { <div class="invalid-feedback">@en</div> }
+                    </div>
+                </div>
+                <div class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                    <a asp-action="Index" asp-route-tab="vouchers" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                </div>
+            </form>
+        }
+        <div class="table-responsive">
+            <table class="table table-sm align-middle" style="max-width:48rem">
+                <thead class="table-light small"><tr><th style="width:3rem">#</th><th>Voucher Type</th><th>Business Type</th><th>Nature Of Document</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var (m, i) in Model.Mappings.Select((m, i) => (m, i)))
+                    {
+                        <tr class="@(mapping?.Id == m.Id ? "table-active" : "")">
+                            <td class="small text-muted">@(i + 1)</td><td>@m.VoucherName</td><td>@m.BusinessType</td><td>@m.NatureOfDocument</td>
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Index" asp-route-mapping="@m.Id" class="btn btn-sm btn-link py-0">Edit</a>
+                                <form method="post" asp-action="DeleteMapping" asp-route-id="@m.Id" class="d-inline delete-mapping">
+                                    <button type="submit" class="btn btn-sm btn-link text-danger py-0">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Mappings.Count == 0)
+                    {
+                        <tr><td colspan="5" class="small text-muted">No voucher types mapped yet.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="tab-pane fade @Active("details")" id="pane-details" role="tabpanel" aria-labelledby="tab-details" tabindex="0">
+        <h2 class="h6">Bank Details</h2>
+        <div class="row g-2 mb-3">
+            @{ await Text("BankName", "Name Of The Bank", input.BankName, required: true); }
+            @{ await Text("Branch", "Branch", input.Branch, required: true); }
+            @{ await Text("AccountNo", "Account No", input.AccountNo, required: true, max: 15, mode: "numeric"); }
+            @{ await Text("BranchIfsc", "Branch IFSC", input.BranchIfsc, max: 11); }
+        </div>
+        <h2 class="h6">Address Details</h2>
+        <div class="row g-2 mb-3">
+            @{ await Text("ContactPerson", "Contact Person", input.ContactPerson); }
+            @{ await Text("Mobile", "Mobile No", input.Mobile, required: true, max: 10, mode: "numeric"); }
+            @{ await Text("Phone", "Phone No", input.Phone, max: 10, mode: "numeric"); }
+            @{ await Text("Address1", "Address1", input.Address1, max: 255); }
+            @{ await Text("Address2", "Address2", input.Address2, max: 255); }
+            @{ await Text("City", "City", input.City, required: true); }
+            @{ await Text("District", "District", input.District); }
+            @{ await Text("Email", "Email", input.Email, required: true, type: "email"); }
+        </div>
+    </div>
+
+    <div class="tab-pane fade @Active("misc")" id="pane-misc" role="tabpanel" aria-labelledby="tab-misc" tabindex="0">
+        @{ await Check("NoInvoiceValidationInCnDn", "Do not validate invoice number in CN/DN", input.NoInvoiceValidationInCnDn); }
+        @{ await Check("VoucherValidation", "Enable voucher validations in mapped GST vouchers", input.VoucherValidation); }
+        @{ await Check("ValidateGstinInAccounts", "Validate GSTIN in Account Master", input.ValidateGstinInAccounts); }
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            @{ await Check("CnDnDelinking", "CNDN delinking date applicable from", input.CnDnDelinking); }
+            <input id="g-applyfrom-month" type="month" value="@input.ApplyFrom.ToString("yyyy-MM")" class="form-control form-control-sm mb-2" style="max-width:12rem" aria-label="Applicable from month" />
+            <input type="hidden" id="g-applyfrom" name="Input.ApplyFrom" value="@input.ApplyFrom.ToString("yyyy-MM-dd")" form="gst-form" />
+        </div>
+        @{ await Check("EInvoiceHsn", "Generate e-Invoice HSN/SAC", input.EInvoiceHsn); }
+        @{ await Check("B2cQrCode", "Generate Dynamic QR Code for B2C Invoice", input.B2cQrCode); }
+    </div>
+
+    <div class="tab-pane fade @Active("eway")" id="pane-eway" role="tabpanel" aria-labelledby="tab-eway" tabindex="0">
+        @{ await Check("EWayBillActive", "Activate E_wayBill Api", input.EWayBillActive); }
+        <div class="row g-2 mb-3">
+            @{ await Text("EWayBillUser", "Username", input.EWayBillUser, max: 200); }
+            @{ await Text("EWayBillPassword", Model.Configuration.HasEWayBillPassword ? "Password (leave empty to keep)" : "Password", null, max: 200, type: "password"); }
+        </div>
+    </div>
+
+    <div class="tab-pane fade @Active("einvoice")" id="pane-einvoice" role="tabpanel" aria-labelledby="tab-einvoice" tabindex="0">
+        @{ await Check("EInvoiceActive", "Activate E_Invoice Api", input.EInvoiceActive); }
+        <div class="row g-2 mb-3">
+            @{ await Text("EInvoiceUser", "Username", input.EInvoiceUser, max: 200); }
+            @{ await Text("EInvoicePassword", Model.Configuration.HasEInvoicePassword ? "Password (leave empty to keep)" : "Password", null, max: 200, type: "password"); }
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        // The open tab is posted with Save, so the page comes back on it.
+        document.querySelectorAll('[data-bs-toggle="tab"]').forEach(b => b.addEventListener("shown.bs.tab", () => {
+            document.getElementById("gst-tab").value = b.dataset.tab;
+        }));
+        // dtpic_miscel ("MMMM yyyy"): the month box gives the first day of the month posted as Input.ApplyFrom.
+        const month = document.getElementById("g-applyfrom-month");
+        month.addEventListener("change", () => {
+            if (/^\d{4}-\d{2}$/.test(month.value)) document.getElementById("g-applyfrom").value = month.value + "-01";
+        });
+        document.querySelectorAll(".delete-mapping").forEach(f => f.addEventListener("submit", e => {
+            if (!window.confirm("Delete this voucher type?")) e.preventDefault();
+        }));
+    })();
+</script>

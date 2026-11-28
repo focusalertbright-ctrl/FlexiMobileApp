@@ -1,0 +1,46 @@
+@model Manishee.Web.Controllers.VoucherFormViewModel
+@using Manishee.Domain.Vouchers
+@using Manishee.Web.Infrastructure
+@* Title bar of the voucher forms, the desktop's button row (frm_salinv): Save / Suspend / Close, kept in view while
+   scrolling. Save and Suspend submit the form below through form="voucher-form"; Close leaves the form and asks
+   "Discard Changes?" when lines were entered (voucher-form.js). *@
+@{
+    var input = Model.Input;
+    var suspended = Model.IsEdit && Model.Status == VoucherStatus.Suspended;
+}
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="Model.Type.Controller" />@ViewData["Title"]</h1>
+        <span class="small text-muted"><span class="mandatory-key" aria-hidden="true"></span> Fields with a red border are mandatory.</span>
+        <span class="small text-muted" title="In a field such as Customer, Sales A/c, Payment Terms or Product, Ctrl+E opens its master (a new record, or the selected one); elsewhere it opens a new account."><kbd>Ctrl</kbd>+<kbd>E</kbd> new / open master</span>
+        @if (suspended)
+        {
+            <span class="badge text-bg-warning">Suspended</span>
+        }
+        @if (input.UserNumber)
+        {
+            <span class="badge text-bg-info" title="Allow User: type the voucher number">Allow User</span>
+        }
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 voucher-toolbar">
+        @* Posted with the form: Allow User's typed number. *@
+        <input type="hidden" name="Input.UserNumber" value="@(input.UserNumber ? "true" : "false")" form="voucher-form" />
+        @* A suspended voucher: Save asks "… suspended, Are you sure want to approved?" (No keeps it suspended). *@
+        <button type="submit" form="voucher-form" name="submit" value="save" class="btn btn-primary btn-with-icon"
+                data-approve-question="@(suspended ? $"This {Model.Type.NumberLabel} is suspended. Are you sure you want to approve it?" : null)">@Html.Raw(ToolbarIcons.Save)@(Model.IsEdit ? "Update" : "Save")</button>
+        @if (Model.Rights.Suspend)
+        {
+            <button type="submit" form="voucher-form" name="submit" value="suspend" class="btn btn-outline-warning btn-with-icon">@Html.Raw(ToolbarIcons.Suspend)Suspend</button>
+        }
+        @* Close: back to the report the voucher was opened from, else the register. *@
+        @if (ViewData["ReturnUrl"] is string back)
+        {
+            <input type="hidden" name="returnUrl" value="@back" form="voucher-form" />
+            <a href="@back" class="btn btn-outline-secondary btn-with-icon leave-form">@Html.Raw(ToolbarIcons.Cancel)Close</a>
+        }
+        else
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary btn-with-icon leave-form">@Html.Raw(ToolbarIcons.Cancel)Close</a>
+        }
+    </div>
+</div>

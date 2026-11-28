@@ -1,0 +1,89 @@
+@model Manishee.Web.Controllers.PrintSettingsManualViewModel
+@{
+    // frm_Mprintsetting: VoucherType, Name, Choose Files (.xml), Active, Set Default; the list of layouts with a name search.
+    // "Default" keeps its name and voucher type; a layout designed in Print Settings (fflg 2) only changes Active / Set Default.
+    var input = Model.Input;
+    var existing = Model.Existing;
+    var designed = existing is { Flag: 2 };
+    var isDefaultName = existing?.Name == "Default";
+    string? Error(string key) => ViewData.ModelState.TryGetValue(key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("PrintSettingsManual")" />Print Settings</h1>
+    <div class="d-flex gap-2">
+        <button type="submit" form="psm-form" class="btn btn-primary">@(input.Id > 0 ? "Update" : "Save")</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">New</a>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <form method="post" asp-action="Index" enctype="multipart/form-data" id="psm-form" class="compact-form">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <input type="hidden" name="Input.Id" value="@input.Id" />
+            <div class="mb-3">
+                <label for="psm-type" class="form-label">VoucherType</label>
+                @if (designed || isDefaultName)
+                {
+                    <input type="hidden" name="Input.VoucherType" value="@input.VoucherType" />
+                }
+                <select id="psm-type" name="@(designed || isDefaultName ? null : "Input.VoucherType")" class="form-select @(Error("Input.VoucherType") is null ? null : "is-invalid")" disabled="@(designed || isDefaultName)">
+                    <option value="0">-- Select --</option>
+                    @foreach (var v in Model.VoucherTypes)
+                    {
+                        <option value="@v.Id" selected="@(v.Id == input.VoucherType)">@v.Name</option>
+                    }
+                </select>
+                @if (Error("Input.VoucherType") is { } et) { <div class="invalid-feedback">@et</div> }
+            </div>
+            <div class="mb-3">
+                <label for="psm-name" class="form-label">Name</label>
+                <input id="psm-name" name="Input.Name" value="@input.Name" maxlength="100" readonly="@(designed || isDefaultName)" class="form-control @(Error("Input.Name") is null ? null : "is-invalid")" />
+                @if (Error("Input.Name") is { } en) { <div class="invalid-feedback">@en</div> }
+            </div>
+            <div class="mb-3">
+                <label for="psm-file" class="form-label">Select File</label>
+                <input id="psm-file" name="file" type="file" accept=".xml,text/xml,application/xml" disabled="@designed" class="form-control @(Error("File") is null ? null : "is-invalid")" />
+                @if (Error("File") is { } ef) { <div class="invalid-feedback">@ef</div> }
+                @if (existing is { FileName.Length: > 0 })
+                {
+                    <div class="form-text">Current file: @existing.FileName@(designed ? " (designed in Print Settings)" : "")</div>
+                }
+            </div>
+            <div class="form-check">
+                <input id="psm-active" name="Input.Active" type="checkbox" value="true" class="form-check-input" checked="@input.Active" />
+                <input type="hidden" name="Input.Active" value="false" />
+                <label for="psm-active" class="form-check-label">Active</label>
+            </div>
+            <div class="form-check">
+                <input id="psm-default" name="Input.IsDefault" type="checkbox" value="true" class="form-check-input" checked="@input.IsDefault" />
+                <input type="hidden" name="Input.IsDefault" value="false" />
+                <label for="psm-default" class="form-check-label">Set Default</label>
+            </div>
+        </form>
+    </div>
+    <div class="col-lg-7">
+        <form method="get" asp-action="Index" class="mb-2" role="search">
+            <label for="psm-search" class="form-label">Search Name</label>
+            <input id="psm-search" name="search" value="@Model.Search" type="search" class="form-control form-control-sm" style="max-width: 20rem" />
+        </form>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle register-table">
+                <thead><tr><th>Voucher Type</th><th>File Name</th><th>Default</th><th>Active</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr class="@(r.Id == input.Id ? "table-active" : null)">
+                            <td>@r.VoucherName</td>
+                            <td><a asp-action="Index" asp-route-id="@r.Id">@r.Name</a></td>
+                            <td>@(r.IsDefault ? "Yes" : "")</td>
+                            <td>@(r.Active ? "Yes" : "No")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

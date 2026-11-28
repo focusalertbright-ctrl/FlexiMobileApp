@@ -1,0 +1,77 @@
+@model IReadOnlyList<BankMasterListItem>
+@{
+    ViewData["Title"] = "Bank Master";
+    ViewData["WideLayout"] = true;  // full screen width, as the voucher registers
+    var search = ViewData["Search"] as string;
+    var canAdd = CurrentUser.HasRight(Modules.BankMaster, RightActions.Add);
+    var canEdit = CurrentUser.HasRight(Modules.BankMaster, RightActions.Edit);
+    var canDelete = CurrentUser.HasRight(Modules.BankMaster, RightActions.Delete);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")" />Bank Master</h1>
+    @if (canAdd)
+    {
+        <a asp-action="Create" class="btn btn-primary btn-with-icon">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Add)New Bank</a>
+    }
+</div>
+
+<form asp-action="Index" method="get" class="row g-2 mb-3 master-search" role="search">
+    <div class="col-sm-6 col-md-4">
+        <label for="q" class="visually-hidden">Search by name</label>
+        <input id="q" name="q" value="@search" class="form-control" placeholder="Name starts with..." autofocus />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary">Search</button>
+        @if (!string.IsNullOrEmpty(search))
+        {
+            <a asp-action="Index" class="btn btn-link">Clear</a>
+        }
+    </div>
+</form>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">@(string.IsNullOrEmpty(search) ? "No banks yet." : $"No banks with a name starting with \"{search}\".")</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Account Number</th>
+                    <th>IFSC Code</th>
+                    <th>Bank Name</th>
+                    <th>Bank Branch</th>
+                    <th class="text-end"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var bank in Model)
+                {
+                    <tr>
+                        <td>@bank.Name</td>
+                        <td>@bank.AccountNumber</td>
+                        <td>@bank.IfscCode</td>
+                        <td>@bank.BankName</td>
+                        <td>@bank.BankBranch</td>
+                        @* Icon-only actions, as in the other masters; Delete goes to its confirmation page. *@
+                        <td class="text-end text-nowrap row-actions">
+                            @if (canEdit)
+                            {
+                                <a asp-action="Edit" asp-route-id="@bank.Id" class="row-action" title="Edit @bank.Name" aria-label="Edit @bank.Name">@Html.Raw(Manishee.Web.Infrastructure.RowIcons.Edit)</a>
+                            }
+                            @if (canDelete)
+                            {
+                                <a asp-action="Delete" asp-route-id="@bank.Id" class="row-action row-action-danger" title="Delete @bank.Name" aria-label="Delete @bank.Name">@Html.Raw(Manishee.Web.Infrastructure.RowIcons.Delete)</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="text-muted small">@Model.Count record(s)</p>
+}

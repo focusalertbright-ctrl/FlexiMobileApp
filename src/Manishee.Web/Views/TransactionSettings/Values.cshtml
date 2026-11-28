@@ -1,0 +1,39 @@
+@model Manishee.Web.Controllers.TransactionComboValuesViewModel
+@* frm_custommastervoucher: the 15 values of a Combobox field of a voucher (header custom field or body column). *@
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("TransactionSettings")" />Combobox Values</h1>
+        <div class="text-muted small">@Model.VoucherName · @Model.FieldName (@(Model.Body ? "body column" : "header field") @Model.Column)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="submit" form="values-form" class="btn btn-primary">Save</button>
+        <a asp-action="Index" asp-route-type="@Model.VoucherType" asp-route-tab="@(Model.Body ? "voucher" : "header")" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<form id="values-form" asp-action="Values" asp-route-type="@Model.VoucherType" asp-route-body="@Model.Body" asp-route-column="@Model.Column" method="post" class="license-form ms-0">
+    <table class="table table-sm align-middle" aria-label="Values">
+        <thead class="table-light"><tr><th class="small">SNo</th><th class="small">Item Name</th><th class="small">Item View</th></tr></thead>
+        <tbody>
+            @for (var i = 0; i < Model.Values.Count; i++)
+            {
+                var v = Model.Values[i];
+                <tr>
+                    <td>
+                        <input type="hidden" name="Values[@i].Id" value="@v.Id" />
+                        <input name="Values[@i].Seq" value="@(v.Seq > 0 ? v.Seq : i + 1)" type="number" min="0" class="form-control form-control-sm" style="width:4.5rem" aria-label="SNo @(i + 1)" />
+                    </td>
+                    <td><input name="Values[@i].Name" value="@v.Name" class="form-control form-control-sm" aria-label="Item name @(i + 1)" /></td>
+                    <td>
+                        <select name="Values[@i].View" class="form-select form-select-sm" aria-label="Item view @(i + 1)">
+                            @foreach (var view in Manishee.Domain.TreeMasters.MasterSettingsOptions.ComboViews)
+                            {
+                                <option selected="@(view == v.View)">@view</option>
+                            }
+                        </select>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</form>

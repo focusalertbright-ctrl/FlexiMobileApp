@@ -1,0 +1,40 @@
+/* Voucher registers (Sales Invoice, Purchase Bill, Receipt, ...): one compact top line, and smaller, tighter rows so
+   more of the register is in view. */
+
+/* The title line: title, financial year, search and New in one row, with less space under it than other pages. */
+.manishee-main > .register-bar {
+    padding-bottom: .45rem;
+    margin-bottom: .6rem !important;
+}
+
+.register-search .form-control { width: 16rem; }
+
+@media (max-width: 575.98px) {
+    .register-search { flex: 1 1 100%; }
+    .register-search .form-control { width: auto; flex: 1 1 auto; }
+}
+
+/* The register's rows: smaller text, tighter cells. */
+.register-table {
+    font-size: .8rem;
+}
+
+.register-table th {
+    font-size: .76rem;
+    white-space: nowrap;
+}
+
+.register-table > :not(caption) > * > * {
+    padding-top: .15rem;
+    padding-bottom: .15rem;
+}
+
+/* The row's Edit / Delete icons and the status badge sized to the smaller rows (::deep: the icon links come from tag
+   helpers and the badge from a partial, outside this view's scope). */
+.table.register-table ::deep a.row-action {
+    width: 1.3rem;
+    height: 1.3rem;
+}
+
+.table.register-table ::deep a.row-action svg { width: .85rem; height: .85rem; }
+.register-table ::deep .badge { font-size: .7rem; padding: .2em .45em; }

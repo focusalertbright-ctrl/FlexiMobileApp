@@ -1,0 +1,88 @@
+﻿Diff Manishee00002 vs snapshot SnapRef_Manishee00002  (2026-10-02 20:49)
+(+ inserted, ~ changed, - deleted rows)
+
+fl_attachheader                        +2    ~0    -1
+fl_billadjust                          +3    ~0    -2
+fl_customheader3701                    +1    ~0    -1
+fl_customheader701                     +1    ~0    -0
+fl_data                                +3    ~0    -2
+fl_datadelete                          +1    ~0    -0
+fl_extrabody3701                       +1    ~0    -1
+fl_extrabody701                        +2    ~0    -1
+fl_header                              +2    ~1    -1
+fl_headerdelete                        +1    ~0    -0
+fl_headerpost                          +2    ~0    -1
+fl_screendata                          +3    ~0    -2
+fl_screendatadelete                    +1    ~0    -0
+fl_screenfooter                        +2    ~0    -1
+fl_screenfooterdelete                  +1    ~0    -0
+
+=== fl_attachheader  (key: fattid)
+  + [199] fattid=199; fimage1=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+  + [200] fattid=200; fimage1=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+  - [198] fattid=198; fimage1=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+
+=== fl_billadjust  (key: fRefId)
+  + [450] fRefId=450; fRef=-432147483598; fDate_=10/01/2026 00:00:00; faccid=31; fAmount=250; fDueDate=10/01/2026 00:00:00; freftype=1
+  + [451] fRefId=451; fRef=10; fDate_=10/01/2026 00:00:00; faccid=31; fAmount=1000; fDueDate=09/16/2026 00:00:00; freftype=3
+  + [452] fRefId=452; fRef=44; fDate_=10/01/2026 00:00:00; faccid=32; fAmount=-2000; fDueDate=11/16/2026 00:00:00; freftype=3
+  - [448] fRefId=448; fRef=-432147483599; fDate_=10/01/2026 00:00:00; faccid=31; fAmount=250; fDueDate=10/01/2026 00:00:00; freftype=2
+  - [449] fRefId=449; fRef=21; fDate_=10/01/2026 00:00:00; faccid=32; fAmount=-2000; fDueDate=09/12/2026 00:00:00; freftype=3
+
+=== fl_customheader3701  (key: fcustomid)
+  + [199] fcustomid=199
+  - [198] fcustomid=198
+
+=== fl_customheader701  (key: fcustomid)
+  + [200] fcustomid=200
+
+=== fl_data  (key: fbid)
+  + [450] fbid=450; fseqid=1; ffinid=1; fvchindex=701; fvoucherno=3; fdate=10/01/2026 00:00:00; fduedate=10/01/2026 00:00:00; fdebitacc=3442; fcreditacc=31; fdebitamount=-250; fcreditamount=250; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodtype=-1; fpricebookid=1; fpaymentterms=3; ffinupdate=1; fexchangrate=1; fconv=1; fgross=250; fcustomid=450; fscreenid=450; fcustombid=450; fbatchid=450; fhid=197; fcreatedate=10/02/2026 20:43:20
+  + [451] fbid=451; fseqid=1; ffinid=1; fvchindex=701; fvoucherno=4; fdate=10/01/2026 00:00:00; fduedate=10/01/2026 00:00:00; fdebitacc=16; fcreditacc=31; fdebitamount=-1000; fcreditamount=1000; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodtype=-1; fpricebookid=1; fpaymentterms=3; ffinupdate=1; fexchangrate=1; fconv=1; fgross=1000; fcustomid=451; fscreenid=451; fcustombid=451; fbatchid=451; fhid=200; fcreatedate=10/02/2026 20:46:07
+  + [452] fbid=452; fseqid=1; ffinid=1; fvchindex=3701; fvoucherno=1; fdate=10/01/2026 00:00:00; fduedate=10/01/2026 00:00:00; fdebitacc=16; fcreditacc=32; fdebitamount=2000; fcreditamount=-2000; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodtype=-1; fpricebookid=1; fpaymentterms=3; ffinupdate=1; fexchangrate=1; fconv=1; fgross=2000; fcustomid=452; fscreenid=452; fcustombid=452; fbatchid=452; fhid=199; fcreatedate=10/02/2026 20:47:04
+  - [448] fbid=448; fseqid=1; ffinid=1; fvchindex=701; fvoucherno=3; fdate=10/01/2026 00:00:00; fduedate=10/01/2026 00:00:00; fdebitacc=3442; fcreditacc=31; fdebitamount=-250; fcreditamount=250; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodtype=-1; fpricebookid=1; fpaymentterms=3; ffinupdate=1; fexchangrate=1; fconv=1; fgross=250; fcustomid=448; fscreenid=448; fcustombid=448; fbatchid=448; fhid=197; fcreatedate=10/02/2026 20:36:16
+  - [449] fbid=449; fseqid=1; ffinid=1; fvchindex=3701; fvoucherno=1; fdate=10/01/2026 00:00:00; fduedate=10/01/2026 00:00:00; fdebitacc=16; fcreditacc=32; fdebitamount=2000; fcreditamount=-2000; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodtype=-1; fpricebookid=1; fpaymentterms=3; ffinupdate=1; fexchangrate=1; fconv=1; fgross=2000; fcustomid=449; fscreenid=449; fcustombid=449; fbatchid=449; fhid=198; fcreatedate=10/02/2026 20:38:08
+
+=== fl_datadelete  (key: fbid)
+  + [449] fbid=449; fseqid=1; ffinid=1; fvchindex=3701; fvoucherno=1; fdate=10/01/2026 00:00:00; fduedate=10/01/2026 00:00:00; fdebitacc=16; fcreditacc=32; fdebitamount=2000; fcreditamount=-2000; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodtype=-1; fpricebookid=1; fpaymentterms=3; ffinupdate=1; fexchangrate=1; fconv=1; fgross=2000; fcustomid=449; fscreenid=449; fcustombid=449; fbatchid=449; fhid=198; fcreatedate=10/02/2026 20:38:08
+
+=== fl_extrabody3701  (key: feid)
+  + [452] feid=452; fextra2=01/01/1950 00:00:00
+  - [449] feid=449; fextra2=01/01/1950 00:00:00
+
+=== fl_extrabody701  (key: feid)
+  + [450] feid=450; fextra2=01/01/1950 00:00:00
+  + [451] feid=451; fextra2=01/01/1950 00:00:00
+  - [448] feid=448; fextra2=01/01/1950 00:00:00
+
+=== fl_header  (key: hid)
+  + [199] hid=199; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 20:42:34; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 20:47:04; vind=3701; vno=1; fgross=2000; finvoicetot=-2000; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+  + [200] hid=200; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 20:46:07; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 20:46:07; vind=701; vno=4; fgross=1000; finvoicetot=1000; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+  ~ [197] lastedittime : 10/02/2026 20:36:16 -> 10/02/2026 20:43:20
+  - [198] hid=198; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 20:38:08; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 20:38:08; vind=3701; vno=1; fgross=2000; finvoicetot=-2000; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+
+=== fl_headerdelete  (key: hid)
+  + [198] hid=198; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 20:41:51; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 20:41:51; vind=3701; vno=1; fgross=2000; finvoicetot=-2000; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+
+=== fl_headerpost  (key: fhid)
+  + [199] fhid=199
+  + [200] fhid=200
+  - [198] fhid=198
+
+=== fl_screendata  (key: fscreenid)
+  + [450] fscreenid=450
+  + [451] fscreenid=451
+  + [452] fscreenid=452
+  - [448] fscreenid=448
+  - [449] fscreenid=449
+
+=== fl_screendatadelete  (key: fscreenid)
+  + [449] fscreenid=449
+
+=== fl_screenfooter  (key: fscreenid)
+  + [199] fscreenid=199; fscreenAccpost15=16; fscreenper16=2000; fscreenvalue16=2000
+  + [200] fscreenid=200; fscreenAccpost15=16; fscreenper16=1000; fscreenvalue16=1000
+  - [198] fscreenid=198; fscreenAccpost15=16; fscreenper16=2000; fscreenvalue16=2000
+
+=== fl_screenfooterdelete  (key: fscreenid)
+  + [198] fscreenid=198; fscreenAccpost15=16; fscreenper16=2000; fscreenvalue16=2000

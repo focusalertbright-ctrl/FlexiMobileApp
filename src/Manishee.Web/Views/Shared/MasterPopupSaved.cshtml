@@ -1,0 +1,22 @@
+@model Manishee.Web.Infrastructure.MasterPopupSaved
+@{
+    ViewData["Title"] = "Saved";
+}
+@* Sent back to the transaction screen that opened this window, which adds / selects the record; then the window closes. *@
+<div class="py-4 text-center">
+    <h1 class="h5">Saved: @Model.Text</h1>
+    <p class="text-muted small mb-3" id="popup-note">Returning to the transaction...</p>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.close()">Close</button>
+</div>
+<script type="application/json" id="popup-saved">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { type = "manishee-master-saved", id = Model.Id, name = Model.Name, code = Model.Code, text = Model.Text }))</script>
+<script>
+    (function () {
+        const data = JSON.parse(document.getElementById("popup-saved").textContent);
+        if (window.opener && !window.opener.closed) {
+            window.opener.postMessage(data, window.location.origin);
+            window.close();
+        } else {
+            document.getElementById("popup-note").textContent = "The transaction screen is no longer open; the record is saved.";
+        }
+    })();
+</script>

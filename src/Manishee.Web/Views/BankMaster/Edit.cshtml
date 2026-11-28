@@ -1,0 +1,25 @@
+@model BankMasterInput
+@{
+    ViewData["Title"] = "Edit Bank";
+}
+
+@* Update / Cancel / Delete at the top, as the other master forms. *@
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")" />Edit Bank</h1>
+    <div class="d-flex align-items-center gap-2">
+        <button type="submit" form="master-form" class="btn btn-primary">Update</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        @if (CurrentUser.HasRight(Modules.BankMaster, RightActions.Delete))
+        {
+            <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-outline-danger">Delete</a>
+        }
+    </div>
+</div>
+
+<form id="master-form" asp-action="Edit" asp-route-id="@Model.Id" method="post">
+    <partial name="_Form" model="Model" />
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

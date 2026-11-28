@@ -1,0 +1,192 @@
+@using Manishee.Domain.TreeMasters
+@model Manishee.Web.Controllers.MasterSettingsViewModel
+@{
+    // frm_mastersettings "Custom Settings": Enable + Master Title, Additional Field Customization (fcustom1-10),
+    // Attachments (fimage1-5), Set Default Group, Enable Tamilname, Search (Name / Code), Dont Refresh Print Name and,
+    // on the Product Master, the Barcode / Barcode1 switches.
+    var input = Model.Input;
+    var isProduct = Model.Definition.ProductProfile is not null;
+    var max = Manishee.Services.TreeMasters.MasterSettingsService.MaxText;
+    // Children of each group, to list the groups in tree order with their depth.
+    var childrenOf = Model.Groups.ToLookup(g => g.ParentId);
+    var groupRows = new List<(TreeNodeItem Group, int Depth)>();
+    void AddGroups(int parentId, int depth)
+    {
+        foreach (var g in childrenOf[parentId])
+        {
+            groupRows.Add((g, depth));
+            AddGroups(g.Id, depth + 1);
+        }
+    }
+    foreach (var root in Model.Groups.Where(g => g.ParentId < 0))
+    {
+        groupRows.Add((root, 0));
+        AddGroups(root.Id, 1);
+    }
+    string Error(string key) => ViewData.ModelState.TryGetValue("Input." + key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : "";
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@Model.Definition.Key" />@ViewData["Title"]</h1>
+    <div class="d-flex gap-2">
+        <button type="submit" form="settings-form" class="btn btn-primary">Update</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<form id="settings-form" asp-action="Fields" method="post">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="row g-3 align-items-end mb-3">
+        <div class="col-auto">
+            <div class="form-check form-switch mb-2">
+                <input id="settings-enable" name="Input.Enabled" type="checkbox" value="true" class="form-check-input" checked="@input.Enabled" />
+                <label for="settings-enable" class="form-check-label">Enable</label>
+            </div>
+        </div>
+        <div class="col-md-5 col-lg-4">
+            <label for="settings-title" class="form-label">Master Title *</label>
+            <input id="settings-title" name="Input.Title" value="@input.Title" maxlength="@max" class="form-control mandatory" readonly="@(!input.Enabled)" />
+            <span class="text-danger small">@Error("Title")</span>
+        </div>
+    </div>
+
+    <h2 class="h6 mt-3">Additional Field Customization</h2>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle" aria-label="Custom fields">
+            <thead class="table-light">
+                <tr><th class="small">SNo</th><th class="small">Field</th><th class="small">Field Name</th><th class="small">Field Type</th><th class="small">Field View</th><th></th></tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < input.Custom.Count; i++)
+                {
+                    var f = input.Custom[i];
+                    var savedCombo = f.Type == "Combobox" && !string.IsNullOrWhiteSpace(f.Name);
+                    <tr>
+                        <td class="text-muted">@(i + 1)</td>
+                        <td class="text-muted small text-nowrap">fcustom@(i + 1)</td>
+                        <td>
+                            <input name="Input.Custom[@i].Name" value="@f.Name" maxlength="@max" class="form-control form-control-sm" aria-label="Field name @(i + 1)" />
+                            <span class="text-danger small">@Error($"Custom[{i}].Name")</span>
+                        </td>
+                        <td>
+                            <select name="Input.Custom[@i].Type" class="form-select form-select-sm" aria-label="Field type @(i + 1)">
+                                @foreach (var t in MasterSettingsOptions.Types)
+                                {
+                                    <option selected="@(t == f.Type)">@t</option>
+                                }
+                            </select>
+                            <span class="text-danger small">@Error($"Custom[{i}].Type")</span>
+                        </td>
+                        <td>
+                            <select name="Input.Custom[@i].View" class="form-select form-select-sm" aria-label="Field view @(i + 1)">
+                                @foreach (var v in MasterSettingsOptions.Views)
+                                {
+                                    <option selected="@(v == f.View)">@v</option>
+                                }
+                            </select>
+                        </td>
+                        <td class="text-nowrap">
+                            @* frm_custommaster: a Combobox field's values (after the field is named and saved as a Combobox). *@
+                            @if (savedCombo)
+                            {
+                                <a asp-action="FieldValues" asp-route-id="@(i + 1)" class="btn btn-sm btn-outline-secondary">Values</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="small text-muted">Choose Combobox and Update, then use <strong>Values</strong> to enter its list. Changing a field's type changes its column; existing values that do not fit stop the update.</p>
+
+    <h2 class="h6 mt-3">Attachments</h2>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle" aria-label="Attachments">
+            <thead class="table-light">
+                <tr><th class="small">SNo</th><th class="small">Field</th><th class="small">Field Name</th><th class="small">Field View</th></tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < input.Attachments.Count; i++)
+                {
+                    var f = input.Attachments[i];
+                    <tr>
+                        <td class="text-muted">@(i + 1)</td>
+                        <td class="text-muted small text-nowrap">fimage@(i + 1)</td>
+                        <td>
+                            <input name="Input.Attachments[@i].Name" value="@f.Name" maxlength="@max" class="form-control form-control-sm" aria-label="Attachment name @(i + 1)" />
+                            <span class="text-danger small">@Error($"Attachments[{i}].Name")</span>
+                        </td>
+                        <td>
+                            <select name="Input.Attachments[@i].View" class="form-select form-select-sm" aria-label="Attachment view @(i + 1)">
+                                @foreach (var v in MasterSettingsOptions.Views)
+                                {
+                                    <option selected="@(v == f.View)">@v</option>
+                                }
+                            </select>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="row g-3 mt-1">
+        <div class="col-md-6 col-lg-4">
+            <label for="settings-group" class="form-label">Set Default Group</label>
+            <select id="settings-group" name="Input.DefaultGroupId" class="form-select" data-searchable>
+                <option value="0">-- None --</option>
+                @foreach (var (g, depth) in groupRows)
+                {
+                    <option value="@g.Id" selected="@(g.Id == input.DefaultGroupId)">@(new string(' ', depth * 3))@g.Name</option>
+                }
+            </select>
+            <span class="text-danger small">@Error("DefaultGroupId")</span>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <span class="form-label d-block">Search</span>
+            <div class="form-check form-check-inline">
+                <input id="search-name" name="Input.SearchByCode" type="radio" value="false" class="form-check-input" checked="@(!input.SearchByCode)" />
+                <label for="search-name" class="form-check-label">Name</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input id="search-code" name="Input.SearchByCode" type="radio" value="true" class="form-check-input" checked="@input.SearchByCode" />
+                <label for="search-code" class="form-check-label">Code</label>
+            </div>
+        </div>
+        <div class="col-md-6 col-lg-5">
+            <div class="form-check form-switch">
+                <input id="settings-tamil" name="Input.TamilName" type="checkbox" value="true" class="form-check-input" checked="@input.TamilName" />
+                <label for="settings-tamil" class="form-check-label">Enable Tamilname</label>
+            </div>
+            <div class="form-check">
+                <input id="settings-printname" name="Input.DontRefreshPrintName" type="checkbox" value="true" class="form-check-input" checked="@input.DontRefreshPrintName" />
+                <label for="settings-printname" class="form-check-label">Dont Refresh Print Name</label>
+            </div>
+            @if (isProduct)
+            {
+                <div class="form-check form-switch">
+                    <input id="settings-barcode" name="Input.Barcode1" type="checkbox" value="true" class="form-check-input" checked="@input.Barcode1" />
+                    <label for="settings-barcode" class="form-check-label">Barcode</label>
+                </div>
+                <div class="form-check form-switch">
+                    <input id="settings-barcode1" name="Input.Barcode2" type="checkbox" value="true" class="form-check-input" checked="@input.Barcode2" />
+                    <label for="settings-barcode1" class="form-check-label">Barcode1</label>
+                </div>
+            }
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        // chk_ebable: the title is typed only when enabled ("Master" when switched on, cleared when off).
+        (() => {
+            const enable = document.getElementById("settings-enable"), title = document.getElementById("settings-title");
+            enable.addEventListener("change", () => {
+                title.readOnly = !enable.checked;
+                title.value = enable.checked ? (title.value || "Master") : "";
+            });
+        })();
+    </script>
+}

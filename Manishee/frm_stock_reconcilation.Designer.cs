@@ -1,0 +1,461 @@
+﻿namespace Manishee
+{
+    partial class frm_stock_reconcilation
+    {
+        /// <summary>
+        /// Required designer variable.
+        /// </summary>
+        private System.ComponentModel.IContainer components = null;
+
+        /// <summary>
+        /// Clean up any resources being used.
+        /// </summary>
+        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && (components != null))
+            {
+                components.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        #region Windows Form Designer generated code
+
+        /// <summary>
+        /// Required method for Designer support - do not modify
+        /// the contents of this method with the code editor.
+        /// </summary>
+        private void InitializeComponent()
+        {
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(frm_stock_reconcilation));
+            this.pnl_top = new System.Windows.Forms.Panel();
+            this.btn_import = new System.Windows.Forms.Button();
+            this.pic_logo = new System.Windows.Forms.PictureBox();
+            this.lbl_report = new System.Windows.Forms.Label();
+            this.btn_save = new System.Windows.Forms.Button();
+            this.btn_print = new System.Windows.Forms.Button();
+            this.pnl_bottom = new System.Windows.Forms.Panel();
+            this.pnl_center = new System.Windows.Forms.Panel();
+            this.pnl_cen_right = new System.Windows.Forms.Panel();
+            this.lbl_warehouse_select = new System.Windows.Forms.Label();
+            this.lbl_product_select = new System.Windows.Forms.Label();
+            this.btn_submit = new System.Windows.Forms.Button();
+            this.cmb_fwarehouse1 = new System.Windows.Forms.ComboBox();
+            this.cmb_fprodid1 = new System.Windows.Forms.ComboBox();
+            this.lbl_Warehouse = new System.Windows.Forms.Label();
+            this.lbl_Productname = new System.Windows.Forms.Label();
+            this.dt_frmdt = new System.Windows.Forms.DateTimePicker();
+            this.lbl_fromdte = new System.Windows.Forms.Label();
+            this.pnl_cen_left = new System.Windows.Forms.Panel();
+            this.dgv_repsetting = new System.Windows.Forms.DataGridView();
+            this.pnl_top.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.pic_logo)).BeginInit();
+            this.pnl_center.SuspendLayout();
+            this.pnl_cen_right.SuspendLayout();
+            this.pnl_cen_left.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.dgv_repsetting)).BeginInit();
+            this.SuspendLayout();
+            // 
+            // pnl_top
+            // 
+            this.pnl_top.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(216)))));
+            this.pnl_top.Controls.Add(this.btn_import);
+            this.pnl_top.Controls.Add(this.pic_logo);
+            this.pnl_top.Controls.Add(this.lbl_report);
+            this.pnl_top.Controls.Add(this.btn_save);
+            this.pnl_top.Controls.Add(this.btn_print);
+            this.pnl_top.Dock = System.Windows.Forms.DockStyle.Top;
+            this.pnl_top.Location = new System.Drawing.Point(0, 0);
+            this.pnl_top.Margin = new System.Windows.Forms.Padding(4);
+            this.pnl_top.Name = "pnl_top";
+            this.pnl_top.Size = new System.Drawing.Size(1712, 62);
+            this.pnl_top.TabIndex = 0;
+            // 
+            // btn_import
+            // 
+            this.btn_import.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.btn_import.BackColor = System.Drawing.Color.White;
+            this.btn_import.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Center;
+            this.btn_import.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(61)))), ((int)(((byte)(140)))), ((int)(((byte)(240)))));
+            this.btn_import.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btn_import.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.btn_import.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btn_import.Location = new System.Drawing.Point(1601, 15);
+            this.btn_import.Margin = new System.Windows.Forms.Padding(4);
+            this.btn_import.Name = "btn_import";
+            this.btn_import.Padding = new System.Windows.Forms.Padding(7, 0, 7, 0);
+            this.btn_import.Size = new System.Drawing.Size(95, 34);
+            this.btn_import.TabIndex = 122;
+            this.btn_import.TabStop = false;
+            this.btn_import.Text = "&Import";
+            this.btn_import.UseVisualStyleBackColor = false;
+            this.btn_import.Click += new System.EventHandler(this.btn_import_Click);
+            // 
+            // pic_logo
+            // 
+            this.pic_logo.BackColor = System.Drawing.Color.LightGray;
+            this.pic_logo.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.pic_logo.BorderStyle = System.Windows.Forms.BorderStyle.Fixed3D;
+            this.pic_logo.Image = global::Manishee.Properties.Resources.pictures;
+            this.pic_logo.InitialImage = null;
+            this.pic_logo.Location = new System.Drawing.Point(16, 15);
+            this.pic_logo.Margin = new System.Windows.Forms.Padding(4);
+            this.pic_logo.Name = "pic_logo";
+            this.pic_logo.Size = new System.Drawing.Size(143, 34);
+            this.pic_logo.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
+            this.pic_logo.TabIndex = 120;
+            this.pic_logo.TabStop = false;
+            this.pic_logo.Visible = false;
+            // 
+            // lbl_report
+            // 
+            this.lbl_report.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.lbl_report.AutoSize = true;
+            this.lbl_report.Font = new System.Drawing.Font("Segoe UI", 17F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbl_report.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(239)))), ((int)(((byte)(239)))), ((int)(((byte)(239)))));
+            this.lbl_report.ImageAlign = System.Drawing.ContentAlignment.TopLeft;
+            this.lbl_report.Location = new System.Drawing.Point(469, 11);
+            this.lbl_report.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.lbl_report.Name = "lbl_report";
+            this.lbl_report.Size = new System.Drawing.Size(292, 40);
+            this.lbl_report.TabIndex = 121;
+            this.lbl_report.Text = "Stock Reconciliation";
+            // 
+            // btn_save
+            // 
+            this.btn_save.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.btn_save.BackColor = System.Drawing.Color.White;
+            this.btn_save.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Center;
+            this.btn_save.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(61)))), ((int)(((byte)(140)))), ((int)(((byte)(240)))));
+            this.btn_save.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btn_save.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btn_save.ImageAlign = System.Drawing.ContentAlignment.TopLeft;
+            this.btn_save.Location = new System.Drawing.Point(1392, 15);
+            this.btn_save.Margin = new System.Windows.Forms.Padding(4);
+            this.btn_save.Name = "btn_save";
+            this.btn_save.Padding = new System.Windows.Forms.Padding(7, 0, 7, 0);
+            this.btn_save.Size = new System.Drawing.Size(97, 34);
+            this.btn_save.TabIndex = 120;
+            this.btn_save.TabStop = false;
+            this.btn_save.Text = "&Save";
+            this.btn_save.UseVisualStyleBackColor = false;
+            this.btn_save.Click += new System.EventHandler(this.btn_save_Click);
+            // 
+            // btn_print
+            // 
+            this.btn_print.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.btn_print.BackColor = System.Drawing.Color.White;
+            this.btn_print.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Center;
+            this.btn_print.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(61)))), ((int)(((byte)(140)))), ((int)(((byte)(240)))));
+            this.btn_print.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btn_print.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.btn_print.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btn_print.Location = new System.Drawing.Point(1497, 15);
+            this.btn_print.Margin = new System.Windows.Forms.Padding(4);
+            this.btn_print.Name = "btn_print";
+            this.btn_print.Padding = new System.Windows.Forms.Padding(7, 0, 7, 0);
+            this.btn_print.Size = new System.Drawing.Size(96, 34);
+            this.btn_print.TabIndex = 28;
+            this.btn_print.TabStop = false;
+            this.btn_print.Text = "&Export";
+            this.btn_print.UseVisualStyleBackColor = false;
+            this.btn_print.Click += new System.EventHandler(this.btn_print_Click);
+            // 
+            // pnl_bottom
+            // 
+            this.pnl_bottom.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(216)))));
+            this.pnl_bottom.Dock = System.Windows.Forms.DockStyle.Bottom;
+            this.pnl_bottom.Location = new System.Drawing.Point(0, 752);
+            this.pnl_bottom.Margin = new System.Windows.Forms.Padding(4);
+            this.pnl_bottom.Name = "pnl_bottom";
+            this.pnl_bottom.Size = new System.Drawing.Size(1712, 62);
+            this.pnl_bottom.TabIndex = 1;
+            // 
+            // pnl_center
+            // 
+            this.pnl_center.Controls.Add(this.pnl_cen_right);
+            this.pnl_center.Controls.Add(this.pnl_cen_left);
+            this.pnl_center.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.pnl_center.Location = new System.Drawing.Point(0, 62);
+            this.pnl_center.Margin = new System.Windows.Forms.Padding(4);
+            this.pnl_center.Name = "pnl_center";
+            this.pnl_center.Size = new System.Drawing.Size(1712, 690);
+            this.pnl_center.TabIndex = 2;
+            // 
+            // pnl_cen_right
+            // 
+            this.pnl_cen_right.Controls.Add(this.lbl_warehouse_select);
+            this.pnl_cen_right.Controls.Add(this.lbl_product_select);
+            this.pnl_cen_right.Controls.Add(this.btn_submit);
+            this.pnl_cen_right.Controls.Add(this.cmb_fwarehouse1);
+            this.pnl_cen_right.Controls.Add(this.cmb_fprodid1);
+            this.pnl_cen_right.Controls.Add(this.lbl_Warehouse);
+            this.pnl_cen_right.Controls.Add(this.lbl_Productname);
+            this.pnl_cen_right.Controls.Add(this.dt_frmdt);
+            this.pnl_cen_right.Controls.Add(this.lbl_fromdte);
+            this.pnl_cen_right.Dock = System.Windows.Forms.DockStyle.Right;
+            this.pnl_cen_right.Location = new System.Drawing.Point(1450, 0);
+            this.pnl_cen_right.Margin = new System.Windows.Forms.Padding(4);
+            this.pnl_cen_right.Name = "pnl_cen_right";
+            this.pnl_cen_right.Size = new System.Drawing.Size(262, 690);
+            this.pnl_cen_right.TabIndex = 1;
+            // 
+            // lbl_warehouse_select
+            // 
+            this.lbl_warehouse_select.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.lbl_warehouse_select.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(61)))), ((int)(((byte)(140)))), ((int)(((byte)(240)))));
+            this.lbl_warehouse_select.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbl_warehouse_select.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(128)))), ((int)(((byte)(255)))), ((int)(((byte)(128)))));
+            this.lbl_warehouse_select.Location = new System.Drawing.Point(10, 391);
+            this.lbl_warehouse_select.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.lbl_warehouse_select.Name = "lbl_warehouse_select";
+            this.lbl_warehouse_select.Size = new System.Drawing.Size(245, 52);
+            this.lbl_warehouse_select.TabIndex = 121;
+            // 
+            // lbl_product_select
+            // 
+            this.lbl_product_select.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.lbl_product_select.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(61)))), ((int)(((byte)(140)))), ((int)(((byte)(240)))));
+            this.lbl_product_select.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbl_product_select.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(128)))), ((int)(((byte)(255)))), ((int)(((byte)(128)))));
+            this.lbl_product_select.Location = new System.Drawing.Point(10, 329);
+            this.lbl_product_select.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.lbl_product_select.Name = "lbl_product_select";
+            this.lbl_product_select.Size = new System.Drawing.Size(245, 52);
+            this.lbl_product_select.TabIndex = 120;
+            // 
+            // btn_submit
+            // 
+            this.btn_submit.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.btn_submit.BackColor = System.Drawing.Color.White;
+            this.btn_submit.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Center;
+            this.btn_submit.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(61)))), ((int)(((byte)(140)))), ((int)(((byte)(240)))));
+            this.btn_submit.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btn_submit.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btn_submit.ImageAlign = System.Drawing.ContentAlignment.TopLeft;
+            this.btn_submit.Location = new System.Drawing.Point(63, 229);
+            this.btn_submit.Margin = new System.Windows.Forms.Padding(4);
+            this.btn_submit.Name = "btn_submit";
+            this.btn_submit.Padding = new System.Windows.Forms.Padding(7, 0, 7, 0);
+            this.btn_submit.Size = new System.Drawing.Size(136, 28);
+            this.btn_submit.TabIndex = 119;
+            this.btn_submit.TabStop = false;
+            this.btn_submit.Text = "&Load";
+            this.btn_submit.UseVisualStyleBackColor = false;
+            this.btn_submit.Click += new System.EventHandler(this.btn_submit_Click);
+            // 
+            // cmb_fwarehouse1
+            // 
+            this.cmb_fwarehouse1.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.cmb_fwarehouse1.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
+            this.cmb_fwarehouse1.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
+            this.cmb_fwarehouse1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.cmb_fwarehouse1.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.cmb_fwarehouse1.FormattingEnabled = true;
+            this.cmb_fwarehouse1.Location = new System.Drawing.Point(4, 193);
+            this.cmb_fwarehouse1.Margin = new System.Windows.Forms.Padding(4);
+            this.cmb_fwarehouse1.Name = "cmb_fwarehouse1";
+            this.cmb_fwarehouse1.Size = new System.Drawing.Size(242, 28);
+            this.cmb_fwarehouse1.TabIndex = 54;
+            // 
+            // cmb_fprodid1
+            // 
+            this.cmb_fprodid1.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.cmb_fprodid1.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
+            this.cmb_fprodid1.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
+            this.cmb_fprodid1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.cmb_fprodid1.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.cmb_fprodid1.FormattingEnabled = true;
+            this.cmb_fprodid1.Location = new System.Drawing.Point(4, 128);
+            this.cmb_fprodid1.Margin = new System.Windows.Forms.Padding(4);
+            this.cmb_fprodid1.Name = "cmb_fprodid1";
+            this.cmb_fprodid1.Size = new System.Drawing.Size(242, 28);
+            this.cmb_fprodid1.TabIndex = 53;
+            // 
+            // lbl_Warehouse
+            // 
+            this.lbl_Warehouse.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.lbl_Warehouse.AutoSize = true;
+            this.lbl_Warehouse.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbl_Warehouse.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(239)))), ((int)(((byte)(239)))), ((int)(((byte)(239)))));
+            this.lbl_Warehouse.Location = new System.Drawing.Point(0, 169);
+            this.lbl_Warehouse.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.lbl_Warehouse.Name = "lbl_Warehouse";
+            this.lbl_Warehouse.Size = new System.Drawing.Size(87, 20);
+            this.lbl_Warehouse.TabIndex = 52;
+            this.lbl_Warehouse.Text = "Warehouse";
+            // 
+            // lbl_Productname
+            // 
+            this.lbl_Productname.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.lbl_Productname.AutoSize = true;
+            this.lbl_Productname.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbl_Productname.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(239)))), ((int)(((byte)(239)))), ((int)(((byte)(239)))));
+            this.lbl_Productname.Location = new System.Drawing.Point(0, 104);
+            this.lbl_Productname.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.lbl_Productname.Name = "lbl_Productname";
+            this.lbl_Productname.Size = new System.Drawing.Size(110, 20);
+            this.lbl_Productname.TabIndex = 51;
+            this.lbl_Productname.Text = "Product Name";
+            // 
+            // dt_frmdt
+            // 
+            this.dt_frmdt.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.dt_frmdt.CalendarForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(216)))));
+            this.dt_frmdt.CalendarMonthBackground = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(216)))));
+            this.dt_frmdt.CustomFormat = "dd/MM/yyyy";
+            this.dt_frmdt.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.dt_frmdt.Format = System.Windows.Forms.DateTimePickerFormat.Custom;
+            this.dt_frmdt.Location = new System.Drawing.Point(4, 55);
+            this.dt_frmdt.Margin = new System.Windows.Forms.Padding(4);
+            this.dt_frmdt.Name = "dt_frmdt";
+            this.dt_frmdt.Size = new System.Drawing.Size(242, 29);
+            this.dt_frmdt.TabIndex = 43;
+            // 
+            // lbl_fromdte
+            // 
+            this.lbl_fromdte.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.lbl_fromdte.AutoSize = true;
+            this.lbl_fromdte.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbl_fromdte.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(239)))), ((int)(((byte)(239)))), ((int)(((byte)(239)))));
+            this.lbl_fromdte.Location = new System.Drawing.Point(0, 31);
+            this.lbl_fromdte.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.lbl_fromdte.Name = "lbl_fromdte";
+            this.lbl_fromdte.Size = new System.Drawing.Size(42, 20);
+            this.lbl_fromdte.TabIndex = 42;
+            this.lbl_fromdte.Text = "Date";
+            // 
+            // pnl_cen_left
+            // 
+            this.pnl_cen_left.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(216)))));
+            this.pnl_cen_left.Controls.Add(this.dgv_repsetting);
+            this.pnl_cen_left.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.pnl_cen_left.Location = new System.Drawing.Point(0, 0);
+            this.pnl_cen_left.Margin = new System.Windows.Forms.Padding(4);
+            this.pnl_cen_left.Name = "pnl_cen_left";
+            this.pnl_cen_left.Size = new System.Drawing.Size(1712, 690);
+            this.pnl_cen_left.TabIndex = 0;
+            // 
+            // dgv_repsetting
+            // 
+            this.dgv_repsetting.AllowUserToAddRows = false;
+            this.dgv_repsetting.AllowUserToResizeColumns = false;
+            this.dgv_repsetting.AllowUserToResizeRows = false;
+            this.dgv_repsetting.BackgroundColor = System.Drawing.Color.White;
+            this.dgv_repsetting.BorderStyle = System.Windows.Forms.BorderStyle.Fixed3D;
+            this.dgv_repsetting.CellBorderStyle = System.Windows.Forms.DataGridViewCellBorderStyle.SunkenVertical;
+            dataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            dataGridViewCellStyle1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(216)))));
+            dataGridViewCellStyle1.Font = new System.Drawing.Font("Segoe UI", 9F);
+            dataGridViewCellStyle1.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(239)))), ((int)(((byte)(239)))), ((int)(((byte)(239)))));
+            dataGridViewCellStyle1.Format = "C2";
+            dataGridViewCellStyle1.NullValue = "0.00";
+            dataGridViewCellStyle1.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(216)))));
+            dataGridViewCellStyle1.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(239)))), ((int)(((byte)(239)))), ((int)(((byte)(239)))));
+            dataGridViewCellStyle1.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dgv_repsetting.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle1;
+            this.dgv_repsetting.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.TopLeft;
+            dataGridViewCellStyle2.BackColor = System.Drawing.SystemColors.Window;
+            dataGridViewCellStyle2.Font = new System.Drawing.Font("Segoe UI", 9F);
+            dataGridViewCellStyle2.ForeColor = System.Drawing.SystemColors.ControlText;
+            dataGridViewCellStyle2.SelectionBackColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle2.SelectionForeColor = System.Drawing.SystemColors.ControlText;
+            dataGridViewCellStyle2.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
+            this.dgv_repsetting.DefaultCellStyle = dataGridViewCellStyle2;
+            this.dgv_repsetting.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.dgv_repsetting.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnEnter;
+            this.dgv_repsetting.EnableHeadersVisualStyles = false;
+            this.dgv_repsetting.GridColor = System.Drawing.SystemColors.Control;
+            this.dgv_repsetting.Location = new System.Drawing.Point(0, 0);
+            this.dgv_repsetting.Margin = new System.Windows.Forms.Padding(4);
+            this.dgv_repsetting.MultiSelect = false;
+            this.dgv_repsetting.Name = "dgv_repsetting";
+            this.dgv_repsetting.ReadOnly = true;
+            this.dgv_repsetting.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.Sunken;
+            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle3.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(216)))));
+            dataGridViewCellStyle3.Font = new System.Drawing.Font("Segoe UI", 9F);
+            dataGridViewCellStyle3.ForeColor = System.Drawing.SystemColors.WindowText;
+            dataGridViewCellStyle3.SelectionBackColor = System.Drawing.SystemColors.Highlight;
+            dataGridViewCellStyle3.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle3.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dgv_repsetting.RowHeadersDefaultCellStyle = dataGridViewCellStyle3;
+            this.dgv_repsetting.RowHeadersVisible = false;
+            this.dgv_repsetting.RowHeadersWidth = 51;
+            this.dgv_repsetting.RowTemplate.DefaultCellStyle.SelectionBackColor = System.Drawing.Color.Yellow;
+            this.dgv_repsetting.RowTemplate.Resizable = System.Windows.Forms.DataGridViewTriState.False;
+            this.dgv_repsetting.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
+            this.dgv_repsetting.Size = new System.Drawing.Size(1712, 690);
+            this.dgv_repsetting.TabIndex = 153;
+            this.dgv_repsetting.TabStop = false;
+            this.dgv_repsetting.CellEndEdit += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgv_repsetting_CellEndEdit);
+            this.dgv_repsetting.DataError += new System.Windows.Forms.DataGridViewDataErrorEventHandler(this.dgv_repsetting_DataError);
+            // 
+            // frm_stock_reconcilation
+            // 
+            this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(61)))), ((int)(((byte)(140)))), ((int)(((byte)(240)))));
+            this.ClientSize = new System.Drawing.Size(1712, 814);
+            this.Controls.Add(this.pnl_center);
+            this.Controls.Add(this.pnl_bottom);
+            this.Controls.Add(this.pnl_top);
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
+            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
+            this.Margin = new System.Windows.Forms.Padding(4);
+            this.Name = "frm_stock_reconcilation";
+            this.Text = "frm_stock_reconcilation";
+            this.Load += new System.EventHandler(this.frm_stock_reconcilation_Load);
+            this.pnl_top.ResumeLayout(false);
+            this.pnl_top.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.pic_logo)).EndInit();
+            this.pnl_center.ResumeLayout(false);
+            this.pnl_cen_right.ResumeLayout(false);
+            this.pnl_cen_right.PerformLayout();
+            this.pnl_cen_left.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.dgv_repsetting)).EndInit();
+            this.ResumeLayout(false);
+
+        }
+
+        #endregion
+
+        private System.Windows.Forms.Panel pnl_top;
+        private System.Windows.Forms.Panel pnl_bottom;
+        private System.Windows.Forms.Panel pnl_center;
+        private System.Windows.Forms.Panel pnl_cen_left;
+        private System.Windows.Forms.Panel pnl_cen_right;
+        private System.Windows.Forms.DateTimePicker dt_frmdt;
+        private System.Windows.Forms.Label lbl_fromdte;
+        private System.Windows.Forms.ComboBox cmb_fwarehouse1;
+        private System.Windows.Forms.ComboBox cmb_fprodid1;
+        private System.Windows.Forms.Label lbl_Warehouse;
+        private System.Windows.Forms.Label lbl_Productname;
+        private System.Windows.Forms.Button btn_submit;
+        private System.Windows.Forms.Button btn_print;
+        private System.Windows.Forms.Button btn_save;
+        private System.Windows.Forms.Label lbl_report;
+        private System.Windows.Forms.DataGridView dgv_repsetting;
+        private System.Windows.Forms.PictureBox pic_logo;
+        private System.Windows.Forms.Button btn_import;
+        private System.Windows.Forms.Label lbl_product_select;
+        private System.Windows.Forms.Label lbl_warehouse_select;
+    }
+}

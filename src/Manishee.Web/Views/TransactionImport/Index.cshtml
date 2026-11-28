@@ -1,0 +1,159 @@
+@model Manishee.Web.Controllers.TransactionImportViewModel
+@using Manishee.Domain.Vouchers
+@{
+    // frm_transaction_import: Transaction Import (voucher type), Select File (Excel into the grid), Sample Excel File Download,
+    // Import and Close. The grid shows the desktop's visible columns that this voucher type's sample has or the file filled.
+    var rows = Model.Rows;
+    var result = Model.Result;
+    var wanted = TransactionImportColumns.TemplateHeaders(Model.VoucherType).Select(TransactionImportColumns.ColumnFor).OfType<string>()
+        .Concat(rows.SelectMany(r => r.Keys)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    var columns = TransactionImportColumns.Shown.Where(c => wanted.Contains(c.Name)).ToList();
+    var rowsJson = System.Text.Json.JsonSerializer.Serialize(rows);
+    var errors = Model.Errors.ToDictionary(e => e.Line, e => e.Message);
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("TransactionImport")" />Transaction Import</h1>
+    <div class="d-flex gap-2">
+        @if (rows.Count > 0 && errors.Count > 0)
+        {
+            <button type="submit" form="ti-import" formaction="@Url.Action("Validate")" class="btn btn-outline-primary">Check Again</button>
+        }
+        else if (rows.Count > 0)
+        {
+            <button type="submit" form="ti-import" class="btn btn-primary">Import</button>
+        }
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<form method="post" asp-action="Load" enctype="multipart/form-data" id="ti-load" class="row g-3 align-items-end mb-3 compact-form">
+    <div class="col-md-4 col-lg-3">
+        <label for="ti-type" class="form-label">Transaction Import</label>
+        <select id="ti-type" name="type" class="form-select">
+            <option value="0">-- Select --</option>
+            @foreach (var v in Model.VoucherTypes)
+            {
+                <option value="@v.Id" selected="@(v.Id == Model.VoucherType)">@v.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-5 col-lg-4">
+        <label for="ti-file" class="form-label">Excel File (.xls, .xlsx)</label>
+        <input id="ti-file" name="file" type="file" class="form-control" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+    </div>
+    <div class="col-auto d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-outline-primary">Select File</button>
+        <a id="ti-sample" href="@Url.Action("Template", new { type = Model.VoucherType })" class="btn btn-outline-secondary">Sample Excel File Download</a>
+    </div>
+</form>
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+@if (ViewData["Loaded"] is string loaded)
+{
+    <div class="alert alert-info" role="status">@loaded: @rows.Count line@(rows.Count == 1 ? "" : "s") from @Model.FileName.@(errors.Count == 0 ? " All lines checked, Import them." : "")</div>
+}
+@if (errors.Count > 0)
+{
+    <div class="alert alert-danger" role="alert">
+        @errors.Count line@(errors.Count == 1 ? "" : "s") cannot be imported. Correct the file and select it again (or add what is missing, such as a product or account, and Check Again).
+    </div>
+}
+else if (rows.Count > 0 && result is null && ViewData["Loaded"] is null)
+{
+    <div class="alert alert-success" role="status">All lines checked, Import them.</div>
+}
+@if (result is not null)
+{
+    if (result.Error is not null)
+    {
+        <div class="alert alert-danger" role="alert">@(result.ErrorLine > 0 ? $"Line {result.ErrorLine}: " : "")@result.Error. Nothing was imported.</div>
+    }
+    if (result.AlreadyInserted.Count > 0)
+    {
+        <div class="alert alert-warning" role="status">
+            Already Inserted Voucher are
+            <ul class="mb-0">@foreach (var v in result.AlreadyInserted) { <li>@v</li> }</ul>
+        </div>
+    }
+    if (result.Failed.Count > 0)
+    {
+        <div class="alert alert-danger" role="alert">
+            Failed Voucher are
+            <ul class="mb-0">@foreach (var v in result.Failed) { <li>@v</li> }</ul>
+        </div>
+    }
+    if (result.Saved > 0)
+    {
+        <div class="alert alert-success" role="status">Imported Sucessfully: @result.Saved voucher@(result.Saved == 1 ? "" : "s"), saved with the status "transaction import".</div>
+    }
+}
+
+@if (rows.Count == 0)
+{
+    <p class="text-muted">Choose the transaction, then select the Excel file to import. Its first row names the columns, as in the sample file.</p>
+}
+else
+{
+    <form method="post" asp-action="Import" id="ti-import">
+        <input type="hidden" name="type" value="@Model.VoucherType" />
+        <input type="hidden" name="fileName" value="@Model.FileName" />
+        <input type="hidden" name="rows" id="ti-rows" value="@rowsJson" />
+    </form>
+    <div class="table-responsive ti-grid">
+        <table class="table table-sm table-bordered align-middle mb-0" id="ti-table">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col" class="text-muted">#</th>
+                    @if (errors.Count > 0)
+                    {
+                        <th scope="col" class="text-nowrap">Error</th>
+                    }
+                    @foreach (var c in columns)
+                    {
+                        <th scope="col" class="text-nowrap">@c.Header</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < rows.Count; i++)
+                {
+                    <tr data-row="@i" class="@(result?.ErrorLine == i + 1 || errors.ContainsKey(i + 1) ? "table-danger" : null)">
+                        <th scope="row" class="text-muted fw-normal">@(i + 1)</th>
+                        @if (errors.Count > 0)
+                        {
+                            <td class="text-nowrap text-danger">@errors.GetValueOrDefault(i + 1)</td>
+                        }
+                        @foreach (var c in columns)
+                        {
+                            <td class="text-nowrap">@(rows[i].TryGetValue(c.Name, out var v) ? v : "")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            // The sample download follows the chosen transaction.
+            const type = document.getElementById("ti-type");
+            const sample = document.getElementById("ti-sample");
+            type.addEventListener("change", () => {
+                const url = new URL(sample.href, location.href);
+                url.searchParams.set("type", type.value);
+                sample.href = url.pathname + url.search;
+            });
+
+            // Import / Check Again post the lines as loaded (the table is read-only).
+            const form = document.getElementById("ti-import");
+            if (!form) return;
+            form.addEventListener("submit", e => {
+                form.querySelectorAll("button, [type=submit]").forEach(b => b.disabled = true);
+                document.querySelectorAll("button[form=ti-import]").forEach(b => { b.disabled = true; b.textContent = b === e.submitter && b.hasAttribute("formaction") ? "Checking..." : "Importing..."; });
+            });
+        })();
+    </script>
+}

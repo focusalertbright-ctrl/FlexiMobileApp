@@ -1,0 +1,120 @@
+@model Manishee.Web.Controllers.VoucherIndexViewModel
+@using Manishee.Domain.Vouchers
+@using Manishee.Services.Vouchers
+@{
+    var pg = Model.Page;
+    var controller = Model.Type.Controller;
+    // Row actions as icons; each only with its right. Delete goes to the confirmation page, as from the voucher view.
+    var showActions = Model.Rights.Edit || Model.Rights.Delete;
+}
+
+@* One line: title, financial year and search (labels beside their values), New at the end — the rest of the screen
+   is the register. It wraps on a narrow screen. *@
+<div class="d-flex flex-wrap align-items-center gap-2 gap-lg-3 mb-2 register-bar">
+    <h1 class="h4 mb-0 title-with-icon"><partial name="_ScreenIcon" model="controller" />@Model.Type.Title</h1>
+    <div class="d-flex align-items-center gap-2 small register-year" title="Change it with the financial year button in the header">
+        <span class="text-muted">Financial year</span>
+        <span class="fw-semibold text-nowrap">@(Model.Years.FirstOrDefault(y => y.Id == Model.Year)?.Name)</span>
+    </div>
+    <form method="get" class="d-flex align-items-center gap-2 register-search" role="search">
+        <label for="q" class="small text-muted mb-0">Search</label>
+        <input id="q" name="q" value="@Model.Search" class="form-control form-control-sm" placeholder="Document no or account..." />
+        <input type="hidden" name="size" value="@pg.PageSize" />
+        <button class="btn btn-sm btn-outline-secondary">Search</button>
+    </form>
+    @if (Model.Rights.Add)
+    {
+        <a asp-controller="@controller" asp-action="Create" class="btn btn-sm btn-primary btn-with-icon ms-auto">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Add)New @Model.Type.Title</a>
+    }
+</div>
+
+@if (pg.Items.Count == 0)
+{
+    <p class="text-muted">No @Model.Type.Title.ToLowerInvariant()s in this financial year@(string.IsNullOrWhiteSpace(Model.Search) ? "" : " matching the search").</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle register-table">
+            <thead>
+                <tr><th>S.No</th><th>Document No</th><th>Date</th><th>Account</th><th class="text-end">Amount</th><th>Currency</th><th>Status</th><th>Created By</th><th>Created Time</th>@if (showActions) { <th class="text-center"><span class="visually-hidden">Actions</span></th> }</tr>
+            </thead>
+            <tbody>
+                @* Serial numbers run on across pages: page 2 of 20 rows starts at 21. *@
+                @foreach (var (v, i) in pg.Items.Select((v, i) => (v, i)))
+                {
+                    <tr>
+                        <td class="text-muted">@((pg.Page - 1) * pg.PageSize + i + 1)</td>
+                        <td><a asp-controller="@controller" asp-action="Details" asp-route-id="@v.Id">@v.Number</a></td>
+                        <td>@v.Date.ToString("dd-MM-yyyy")</td>
+                        <td>@v.Party</td>
+                        <td class="text-end">@VoucherFormat.Number(v.Net, 2)</td>
+                        <td>@v.Currency</td>
+                        <td><partial name="_VoucherStatus" model="v.Status" /></td>
+                        <td class="text-nowrap">@v.CreatedBy</td>
+                        <td class="text-nowrap">@(v.CreatedOn is { } created && created.Year > 1900 ? created.ToString("dd-MM-yyyy HH:mm") : "")</td>
+                        @if (showActions)
+                        {
+                            <td class="text-nowrap text-center row-actions">
+                                @if (Model.Rights.Edit)
+                                {
+                                    <a asp-controller="@controller" asp-action="Edit" asp-route-id="@v.Id" class="row-action" title="Edit @v.Number" aria-label="Edit @v.Number">@Html.Raw(Manishee.Web.Infrastructure.RowIcons.Edit)</a>
+                                }
+                                @if (Model.Rights.Delete)
+                                {
+                                    <a asp-controller="@controller" asp-action="Delete" asp-route-id="@v.Id" class="row-action row-action-danger" title="Delete @v.Number" aria-label="Delete @v.Number">@Html.Raw(Manishee.Web.Infrastructure.RowIcons.Delete)</a>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-3">
+        @if (pg.PageCount > 1)
+        {
+            var first = (pg.Page - 1) * pg.PageSize + 1;
+            var last = first + pg.Items.Count - 1;
+            <nav aria-label="Pages" class="d-flex flex-wrap align-items-center gap-2">
+                <span class="text-muted small">@first-@last of @pg.Total</span>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(pg.Page <= 1 ? "disabled" : "")">
+                        <a class="page-link" asp-controller="@controller" asp-action="Index" asp-route-q="@Model.Search" asp-route-size="@pg.PageSize" asp-route-page="1">First</a>
+                    </li>
+                    <li class="page-item @(pg.Page <= 1 ? "disabled" : "")">
+                        <a class="page-link" asp-controller="@controller" asp-action="Index" asp-route-q="@Model.Search" asp-route-size="@pg.PageSize" asp-route-page="@(pg.Page - 1)">Previous</a>
+                    </li>
+                    <li class="page-item disabled"><span class="page-link">Page @pg.Page of @pg.PageCount</span></li>
+                    <li class="page-item @(pg.Page >= pg.PageCount ? "disabled" : "")">
+                        <a class="page-link" asp-controller="@controller" asp-action="Index" asp-route-q="@Model.Search" asp-route-size="@pg.PageSize" asp-route-page="@(pg.Page + 1)">Next</a>
+                    </li>
+                    <li class="page-item @(pg.Page >= pg.PageCount ? "disabled" : "")">
+                        <a class="page-link" asp-controller="@controller" asp-action="Index" asp-route-q="@Model.Search" asp-route-size="@pg.PageSize" asp-route-page="@pg.PageCount">Last</a>
+                    </li>
+                </ul>
+            </nav>
+        }
+        else
+        {
+            <span class="text-muted small">@pg.Total voucher(s)</span>
+        }
+        @if (pg.Total > VoucherViewService.PageSizes[0])
+        {
+            @* Rows per page: changing it goes back to page 1 of the same search. *@
+            <form asp-controller="@controller" asp-action="Index" method="get" class="d-flex align-items-center gap-2 ms-auto">
+                <input type="hidden" name="q" value="@Model.Search" />
+                <label for="page-size" class="small text-muted text-nowrap mb-0">Rows per page</label>
+                <select id="page-size" name="size" class="form-select form-select-sm w-auto" onchange="this.form.requestSubmit()">
+                    @foreach (var n in VoucherViewService.PageSizes)
+                    {
+                        <option value="@n" selected="@(n == pg.PageSize)">@n</option>
+                    }
+                </select>
+                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button></noscript>
+            </form>
+        }
+    </div>
+}
+
+<partial name="_VoucherErrorDialog" />

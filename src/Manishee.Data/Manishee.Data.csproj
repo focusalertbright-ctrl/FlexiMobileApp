@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Manishee.Domain\Manishee.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.89" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="8.0.2" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The JPEG the desktop stores in empty attachment slots (identical in every *masterAttach table). -->
+    <EmbeddedResource Include="TreeMasters\placeholder-image.bin" LogicalName="Manishee.Data.TreeMasters.placeholder-image.bin" />
+    <EmbeddedResource Include="Vouchers\desktop-placeholder-image.bin" LogicalName="Manishee.Data.Vouchers.desktop-placeholder-image.bin" />
+    <EmbeddedResource Include="Vouchers\average-cost.sql" LogicalName="Manishee.Data.Vouchers.average-cost.sql" />
+    <!-- Stock Ledger / Summary / Reconciliation: the desktop's queries (frm_stockledger_report, frm_stock_reconcilation). -->
+    <EmbeddedResource Include="Reports\stock-ledger.sql" LogicalName="Manishee.Data.Reports.stock-ledger.sql" />
+    <EmbeddedResource Include="Reports\stock-summary.sql" LogicalName="Manishee.Data.Reports.stock-summary.sql" />
+    <EmbeddedResource Include="Reports\stock-reconciliation.sql" LogicalName="Manishee.Data.Reports.stock-reconciliation.sql" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

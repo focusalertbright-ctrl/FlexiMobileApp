@@ -1,0 +1,157 @@
+@using Manishee.Domain.TreeMasters
+@using Manishee.Web.Controllers
+@model RatesViewModel
+@{
+    var sheet = Model.Sheet;
+    var input = Model.Input;
+    var scope = sheet.Scope;
+    var scopeText = scope switch { RateScope.Account => "Account wise", RateScope.CostCenter => "Cost center wise", _ => "Overall" };
+    var accountById = Model.Accounts.ToDictionary(a => a.Id);
+    var canEdit = CurrentUser.HasRight(TreeMasters.Product.RightsModule, TreeRightActions.Edit);
+    static string Num(double? v) => v?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+    // Existing rows plus blank ones (overall: exactly one row).
+    List<RateRowInput> Rows(List<RateRowInput> rows)
+    {
+        var list = rows.ToList();
+        if (scope == RateScope.Overall)
+            return list.Count > 0 ? list.Take(1).ToList() : [new RateRowInput()];
+        for (var i = 0; i < RatesViewModel.SpareRows; i++)
+            list.Add(new RateRowInput());
+        return list;
+    }
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")" />Rates &middot; @sheet.ProductName</h1>
+    <a asp-action="Edit" asp-route-id="@sheet.ProductId" class="btn btn-link">Back to product</a>
+</div>
+<p class="text-muted">
+    Rate type: <span class="badge text-bg-secondary">@scopeText</span>
+    (set on the product). @(scope == RateScope.Overall ? "One selling and one buying row." : "One row per " + (scope == RateScope.Account ? "account" : "cost center") + "; clear a row to remove that rate.")
+</p>
+
+<form asp-action="Rates" method="get" class="row g-2 align-items-end mb-4">
+    <input type="hidden" name="id" value="@sheet.ProductId" />
+    <div class="col-sm-5 col-md-4">
+        <label for="book" class="form-label">Price Book</label>
+        <select id="book" name="book" class="form-select">
+            @foreach (var b in Model.PriceBooks)
+            {
+                <option value="@b.Id" selected="@(b.Id == input.PriceBookId)">@b.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-4 col-md-3">
+        <label for="date" class="form-label">Date</label>
+        <input id="date" name="date" type="date" class="form-control" value="@input.Date?.ToString("yyyy-MM-dd")" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary">Load</button>
+    </div>
+</form>
+
+@if (scope == RateScope.Account)
+{
+    <datalist id="accounts-list">
+        @foreach (var a in Model.Accounts)
+        {
+            <option value="@RatesViewModel.AccountText(a)"></option>
+        }
+    </datalist>
+}
+
+<form asp-action="Rates" asp-route-id="@sheet.ProductId" method="post">
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+    <input type="hidden" name="Sheet.PriceBookId" value="@input.PriceBookId" />
+    <input type="hidden" name="Sheet.Date" value="@input.Date?.ToString("yyyy-MM-dd")" />
+
+    <div class="row g-3 mb-3">
+        <div class="col-sm-6 col-md-4">
+            <label for="SalesTax" class="form-label">Sales Tax</label>
+            <select id="SalesTax" name="Sheet.SalesTaxId" class="form-select">
+                <option value="0">-- None --</option>
+                @foreach (var t in Model.Taxes)
+                {
+                    <option value="@t.Id" selected="@(t.Id == input.SalesTaxId)">@t.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-6 col-md-4">
+            <label for="PurchaseTax" class="form-label">Purchase Tax</label>
+            <select id="PurchaseTax" name="Sheet.PurchaseTaxId" class="form-select">
+                <option value="0">-- None --</option>
+                @foreach (var t in Model.Taxes)
+                {
+                    <option value="@t.Id" selected="@(t.Id == input.PurchaseTaxId)">@t.Name</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @foreach (var (grid, rows, labels) in new[] { ("Selling", input.Selling, sheet.Labels.Selling), ("Buying", input.Buying, sheet.Labels.Buying) })
+    {
+        var display = Rows(rows);
+        <h2 class="h5 mt-3">@grid Rates</h2>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        @if (scope != RateScope.Overall)
+                        {
+                            <th style="min-width: 16rem">@(scope == RateScope.Account ? "Account" : "Cost Center")</th>
+                        }
+                        @foreach (var label in labels)
+                        {
+                            <th style="min-width: 6.5rem">@label</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < display.Count; i++)
+                    {
+                        var row = display[i];
+                        var prefix = $"Sheet.{grid}[{i}]";
+                        <tr>
+                            <input type="hidden" name="@(prefix).MasterId" value="@row.MasterId" />
+                            @if (scope == RateScope.Account)
+                            {
+                                var text = row.PartyText ?? (accountById.TryGetValue(row.PartyId, out var acc) ? RatesViewModel.AccountText(acc) : "");
+                                <td>
+                                    <input name="@(prefix).PartyText" value="@text" list="accounts-list" class="form-control form-control-sm" aria-label="Account" placeholder="Type to search..." />
+                                    @Html.ValidationMessage(prefix, new { @class = "text-danger small" })
+                                </td>
+                            }
+                            else if (scope == RateScope.CostCenter)
+                            {
+                                <td>
+                                    <select name="@(prefix).PartyId" class="form-select form-select-sm" aria-label="Cost Center">
+                                        <option value="0">-- Select --</option>
+                                        @foreach (var c in Model.CostCenters)
+                                        {
+                                            <option value="@c.Id" selected="@(c.Id == row.PartyId)">@c.Name</option>
+                                        }
+                                    </select>
+                                    @Html.ValidationMessage(prefix, new { @class = "text-danger small" })
+                                </td>
+                            }
+                            @for (var c = 0; c < RateColumns.Count; c++)
+                            {
+                                <td>
+                                    <input name="@(prefix).Rates[@c]" type="number" min="0" step="any" value="@Num(c < row.Rates.Count ? row.Rates[c] : null)"
+                                           class="form-control form-control-sm" aria-label="@labels[c]" />
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (canEdit)
+    {
+        <button type="submit" class="btn btn-primary mt-2">Save Rates</button>
+    }
+    <a asp-action="Edit" asp-route-id="@sheet.ProductId" class="btn btn-link mt-2">Cancel</a>
+</form>

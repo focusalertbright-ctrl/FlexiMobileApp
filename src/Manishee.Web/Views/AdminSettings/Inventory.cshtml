@@ -1,0 +1,39 @@
+@model Manishee.Data.Settings.InventorySettingsRow
+@{
+    // frm_inventorysettings: Decimal and the switches, in the desktop's order and with its labels.
+    (string Name, string Label, bool On)[] switches =
+    [
+        (nameof(Model.DisableStockCheck), "Enable Stock Check", Model.DisableStockCheck),
+        (nameof(Model.EnableWarehouseStock), "Enable Warehouse Stock", Model.EnableWarehouseStock),
+        (nameof(Model.EnableSerialNo), "Enable Serial No", Model.EnableSerialNo),
+        (nameof(Model.EnableBatch), "Enable Batch", Model.EnableBatch),
+        (nameof(Model.DisableExpiryDate), "Disablexpiry Date", Model.DisableExpiryDate),
+        (nameof(Model.ExpiryMmDd), "Exipiry MM DD", Model.ExpiryMmDd),
+        (nameof(Model.ShowAlterUnit), "Showalter Unit", Model.ShowAlterUnit)
+    ];
+    var decimalError = ViewData.ModelState.TryGetValue(nameof(Model.Decimal), out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("InventorySettings")" />Inventory Settings</h1>
+    <div class="d-flex gap-2">
+        <button type="submit" form="inv-form" class="btn btn-primary">Update</button>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<form method="post" asp-action="Index" id="inv-form" class="compact-form" style="max-width: 32rem">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="mb-3">
+        <label for="inv-decimal" class="form-label">Decimal</label>
+        <input id="inv-decimal" name="decimals" value="@ViewData["Decimals"]" inputmode="numeric" maxlength="2" class="form-control @(decimalError is null ? null : "is-invalid")" style="max-width: 8rem" />
+        @if (decimalError is not null) { <div class="invalid-feedback d-block">@decimalError</div> }
+    </div>
+    @foreach (var s in switches)
+    {
+        <div class="form-check form-switch mb-2">
+            <input id="inv-@s.Name" name="@s.Name" type="checkbox" value="true" class="form-check-input" checked="@s.On" />
+            <label for="inv-@s.Name" class="form-check-label">@s.Label</label>
+        </div>
+    }
+</form>

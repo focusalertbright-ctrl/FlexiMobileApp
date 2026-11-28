@@ -1,0 +1,97 @@
+﻿Diff Manishee00002 vs snapshot SnapRef_Manishee00002  (2026-10-02 16:48)
+(+ inserted, ~ changed, - deleted rows)
+
+fl_attachheader                        +6    ~0    -0
+fl_billadjust                          +6    ~0    -0
+fl_customheader3000                    +6    ~0    -0
+fl_data                                +7    ~0    -0
+fl_extrabody3000                       +6    ~0    -0
+fl_financialyearsetting                +0    ~1    -0
+fl_header                              +6    ~0    -0
+fl_headerpost                          +6    ~0    -0
+fl_screendata                          +6    ~0    -0
+fl_screenfooter                        +6    ~0    -0
+fl_stock                               +5    ~0    -0
+
+=== fl_attachheader  (key: fattid)
+  + [58] fattid=58; fimage1=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+  + [59] fattid=59; fimage1=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+  + [60] fattid=60; fimage1=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+  + [61] fattid=61; fimage1=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+  + [62] fattid=62; fimage1=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+  + [63] fattid=63; fimage1=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage2=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage3=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage4=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF; fimage5=0x6C2CE7835BE5979DA04104675347D886F5A1E79E2766EB081CF17F82850B61DF
+
+=== fl_billadjust  (key: fRefId)
+  + [403] fRefId=403; fRef=-432147483612; fDate_=10/01/2026 00:00:00; faccid=52; fAmount=-2950; fDueDate=10/02/2026 00:00:00; freftype=1
+  + [404] fRefId=404; fRef=-432147483611; fDate_=10/01/2026 00:00:00; faccid=52; fAmount=-320; fDueDate=01/30/2027 00:00:00; freftype=1
+  + [405] fRefId=405; fRef=-432147483610; fDate_=10/01/2026 00:00:00; faccid=53; fAmount=-7680; fDueDate=10/02/2026 00:00:00; freftype=1
+  + [406] fRefId=406; fRef=-432147483609; fDate_=09/01/2026 00:00:00; faccid=3398; fAmount=-4248; fDueDate=02/14/2027 00:00:00; freftype=1
+  + [407] fRefId=407; fRef=-432147483608; fDate_=10/01/2026 00:00:00; faccid=3180; fAmount=-431; fDueDate=10/02/2026 00:00:00; freftype=1
+  + [409] fRefId=409; fRef=-432147483607; fDate_=10/01/2026 00:00:00; faccid=2348; fAmount=-9735; fDueDate=01/30/2027 00:00:00; freftype=1
+
+=== fl_customheader3000  (key: fcustomid)
+  + [58] fcustomid=58; fcustom6=1950-01-01
+  + [59] fcustomid=59; fcustom6=1950-01-01
+  + [60] fcustomid=60; fcustom6=1950-01-01
+  + [61] fcustomid=61; fcustom6=1950-01-01
+  + [62] fcustomid=62; fcustom6=1950-01-01
+  + [63] fcustomid=63; fcustom6=1950-01-01
+
+=== fl_data  (key: fbid)
+  + [403] fbid=403; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0001; fdate=10/01/2026 00:00:00; fduedate=10/02/2026 00:00:00; fdebitacc=52; fcreditacc=29; fdebitamount=-2950; fcreditamount=2950; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=940; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=10; fqty2=-10; fpostqty=-10; frate=250; fgross=2500; fcustomid=403; fscreenid=403; fcustombid=403; fbatchid=403; fhid=58; fcreatedate=10/02/2026 16:42:36
+  + [404] fbid=404; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0002; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=52; fcreditacc=27; fdebitamount=-320; fcreditamount=320; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=1157; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=7; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=2; funit=22; fconv=1; fbaseunit=22; fqty=10; fqty2=-10; fpostqty=-10; frate=25; fgross=250; fcustomid=404; fscreenid=404; fcustombid=404; fbatchid=404; fhid=59; fcreatedate=10/02/2026 16:43:07
+  + [405] fbid=405; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0003; fdate=10/01/2026 00:00:00; fduedate=10/02/2026 00:00:00; fdebitacc=53; fcreditacc=27; fdebitamount=-7680; fcreditamount=7680; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=864; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=2; funit=22; fconv=1; fbaseunit=22; fqty=2; fqty2=-2; fpostqty=-2; frate=3000; fgross=6000; fcustomid=405; fscreenid=405; fcustombid=405; fbatchid=405; fhid=60; fcreatedate=10/02/2026 16:43:41
+  + [406] fbid=406; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0004; fdate=09/01/2026 00:00:00; fduedate=02/14/2027 00:00:00; fdebitacc=3398; fcreditacc=27; fdebitamount=-4248; fcreditamount=4248; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=831; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=2; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=10; fqty2=-10; fpostqty=-10; frate=360; fgross=3600; fcustomid=406; fscreenid=406; fcustombid=406; fbatchid=406; fhid=61; fcreatedate=10/02/2026 16:45:40
+  + [407] fbid=407; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0005; fdate=10/01/2026 00:00:00; fduedate=10/02/2026 00:00:00; fdebitacc=3180; fcreditacc=27; fdebitamount=-431; fcreditamount=430.7; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=1220; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=1; fqty2=-1; fpostqty=-1; frate=365; fgross=365; fcustomid=407; fscreenid=407; fcustombid=407; fbatchid=407; fhid=62; fcreatedate=10/02/2026 16:46:16
+  + [408] fbid=408; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0005; fdate=10/01/2026 00:00:00; fduedate=10/02/2026 00:00:00; fdebitacc=3180; fcreditacc=27; fcreditamount=0.3; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; ffirstrowflag=2; ffinupdate=1; finvupdate=1; fexchangrate=1; frate=0.3; fcustomid=408; fscreenid=408; fcustombid=408; fbatchid=408; fhid=62; fcreatedate=10/02/2026 16:46:16
+  + [409] fbid=409; fseqid=1; ffinid=1; fvchindex=3000; fvoucherno=TE-26-27-0006; fdate=10/01/2026 00:00:00; fduedate=01/30/2027 00:00:00; fdebitacc=2348; fcreditacc=28; fdebitamount=-9735; fcreditamount=9735; facctype=7; ftaxpayer=1; fbusinesstype=1; fstate=33; fprodid=1157; fprodtype=2; fprodcategory=1; fvaluationmethod=1; fpricebookid=1; fpaymentterms=7; ffinupdate=1; finvupdate=1; fexchangrate=1; faddition3=1; ftax=1; funit=22; fconv=1; fbaseunit=22; fqty=33; fqty2=-33; fpostqty=-33; frate=250; fgross=8250; fcustomid=409; fscreenid=409; fcustombid=409; fbatchid=409; fhid=63; fcreatedate=10/02/2026 16:46:43
+
+=== fl_extrabody3000  (key: feid)
+  + [403] feid=403; fextra1=CPM-AR-RC11.17-N-3.75KW
+  + [404] feid=404; fextra1=CPM-AR-RC13-17-WETEND
+  + [405] feid=405; fextra1=CPM-AR-RG21.25-2.2KW
+  + [406] feid=406; fextra1=CPM-AR-RK15.20HNMD-WETEND
+  + [407] feid=407; fextra1=CPM-AR-RK13.17NMD-WETEND
+  + [409] feid=409; fextra1=CPM-AR-RC13-17-WETEND
+
+=== fl_financialyearsetting  (key: fmasterid)
+  ~ [11] fvno : 1 -> TE-26-27-0001; fprefix :  -> TE-26-27-
+
+=== fl_header  (key: hid)
+  + [58] hid=58; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 16:42:36; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 16:42:36; vind=3000; vno=TE-26-27-0001; fgross=2950; ftaxable=2500; finvoicetot=-2950; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+  + [59] hid=59; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 16:43:07; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 16:43:07; vind=3000; vno=TE-26-27-0002; fgross=320; ftaxable=250; finvoicetot=-320; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+  + [60] hid=60; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 16:43:41; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 16:43:41; vind=3000; vno=TE-26-27-0003; fgross=7680; ftaxable=6000; finvoicetot=-7680; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+  + [61] hid=61; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 16:45:40; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 16:45:40; vind=3000; vno=TE-26-27-0004; fgross=4248; ftaxable=3600; finvoicetot=-4248; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+  + [62] hid=62; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 16:46:16; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 16:46:16; vind=3000; vno=TE-26-27-0005; fgross=430.7; ftaxable=365; finvoicetot=-431; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+  + [63] hid=63; Version=Manishee 1.1; fcurrency=1; fuserid=1; creationdate=10/02/2026 00:00:00; creationtime=10/02/2026 16:46:43; lasteditdate=10/02/2026 00:00:00; lastedittime=10/02/2026 16:46:43; vind=3000; vno=TE-26-27-0006; fgross=9735; ftaxable=8250; finvoicetot=-9735; Computername=DESKTOP-V6KEKCL; ffinid=1; fcustomerorderdate=10/02/2026 00:00:00
+
+=== fl_headerpost  (key: fhid)
+  + [58] fhid=58
+  + [59] fhid=59
+  + [60] fhid=60
+  + [61] fhid=61
+  + [62] fhid=62
+  + [63] fhid=63
+
+=== fl_screendata  (key: fscreenid)
+  + [403] fscreenid=403; ftaxableval=2500; fcgstper=9; fcgstval=225; fsgstper=9; fsgstval=225
+  + [404] fscreenid=404; ftaxableval=250; fcgstper=14; fcgstval=35; fsgstper=14; fsgstval=35
+  + [405] fscreenid=405; ftaxableval=6000; fcgstper=14; fcgstval=840; fsgstper=14; fsgstval=840
+  + [406] fscreenid=406; ftaxableval=3600; fcgstper=9; fcgstval=324; fsgstper=9; fsgstval=324
+  + [407] fscreenid=407; ftaxableval=365; fcgstper=9; fcgstval=32.85; fsgstper=9; fsgstval=32.85
+  + [409] fscreenid=409; ftaxableval=8250; fcgstper=9; fcgstval=742.5; fsgstper=9; fsgstval=742.5
+
+=== fl_screenfooter  (key: fscreenid)
+  + [58] fscreenid=58; fscreenAccpost15=29; fscreenper16=2950; fscreenvalue16=2950
+  + [59] fscreenid=59; fscreenAccpost15=27; fscreenper16=320; fscreenvalue16=320
+  + [60] fscreenid=60; fscreenAccpost15=27; fscreenper16=7680; fscreenvalue16=7680
+  + [61] fscreenid=61; fscreenAccpost15=27; fscreenper16=4248; fscreenvalue16=4248
+  + [62] fscreenid=62; fscreenper15=0.3; fscreenvalue15=0.3; fscreenAccpost15=27; fscreenper16=431; fscreenvalue16=431
+  + [63] fscreenid=63; fscreenAccpost15=28; fscreenper16=9735; fscreenvalue16=9735
+
+=== fl_stock  (key: fprodid, fDate, fwarehouse)
+  + [1157|10/01/2026 00:00:00|0] fprodid=1157; fDate=10/01/2026 00:00:00; fqtys=-43
+  + [1220|10/01/2026 00:00:00|0] fprodid=1220; fDate=10/01/2026 00:00:00; fqtys=-1
+  + [831|09/01/2026 00:00:00|0] fprodid=831; fDate=09/01/2026 00:00:00; fqtys=-10
+  + [864|10/01/2026 00:00:00|0] fprodid=864; fDate=10/01/2026 00:00:00; fqtys=-2
+  + [940|10/01/2026 00:00:00|0] fprodid=940; fDate=10/01/2026 00:00:00; fqtys=-10

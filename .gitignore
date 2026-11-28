@@ -1,0 +1,28 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+publish/
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# NuGet (restored on build)
+packages/
+*.nupkg
+
+# Local settings (secrets go in dotnet user-secrets, never in the repo)
+*.local.json
+
+# Misc
+UpgradeLog*.htm
+_UpgradeReport_Files/
+Backup*/
+
+# Claude Code personal settings
+.claude/settings.local.json

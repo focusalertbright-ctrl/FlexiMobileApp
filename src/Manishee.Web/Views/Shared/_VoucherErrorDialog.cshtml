@@ -1,0 +1,125 @@
+@* A voucher's errors in a message box (the desktop's MessageBox) instead of a banner: every validation error of a failed
+   save (header, lines, custom fields, bills) and the page's TempData error, shown when the page opens. The fields keep
+   their own red text, and OK goes to the first of them. Scripts call window.manisheeError(message) for the same box. *@
+@{
+    var messages = ViewData.ModelState
+        .Where(kv => kv.Key != "Input.ConfirmNegativeStock")
+        .SelectMany(kv => kv.Value!.Errors)
+        .Select(e => e.ErrorMessage)
+        .Where(m => !string.IsNullOrWhiteSpace(m))
+        .ToList();
+    if (TempData["Error"] is string tempError)
+    {
+        messages.AddRange(tempError.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        ViewData["ErrorShown"] = true;   // _Layout skips its banner
+    }
+    messages = messages.Distinct().ToList();
+    // The fields with an error, in order, for OK to go to the first one on the form.
+    var fields = ViewData.ModelState.Where(kv => kv.Value!.Errors.Count > 0 && kv.Key.StartsWith("Input.", StringComparison.Ordinal)).Select(kv => kv.Key).ToList();
+}
+<div class="modal fade" id="error-dialog" tabindex="-1" aria-labelledby="error-dialog-title" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h2 class="modal-title h6 text-danger" id="error-dialog-title">Manishee</h2>
+            </div>
+            <div class="modal-body" id="error-dialog-body">
+                @if (messages.Count == 1)
+                {
+                    <p class="mb-0">@messages[0]</p>
+                }
+                else if (messages.Count > 1)
+                {
+                    <ul class="mb-0 ps-3">
+                        @foreach (var m in messages) { <li>@m</li> }
+                    </ul>
+                }
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-sm btn-primary" data-bs-dismiss="modal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+@* A Yes / No question in the same box (the desktop's MessageBox YesNo), e.g. "Discard Changes?": window.manisheeConfirm. *@
+<div class="modal fade" id="confirm-dialog" tabindex="-1" aria-labelledby="confirm-dialog-title" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h2 class="modal-title h6" id="confirm-dialog-title">Manishee</h2>
+            </div>
+            <div class="modal-body"><p class="mb-0" id="confirm-dialog-message"></p></div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-sm btn-primary" data-answer="yes">Yes</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-answer="no">No</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    (function () {
+        "use strict";
+        const dialog = document.getElementById("confirm-dialog");
+        // Resolves true for Yes; No, Esc and closing the box resolve false. The focus goes back where it was.
+        window.manisheeConfirm = function (message) {
+            return new Promise(resolve => {
+                document.getElementById("confirm-dialog-message").textContent = message;
+                const modal = bootstrap.Modal.getOrCreateInstance(dialog), back = document.activeElement;
+                let yes = false;
+                const onClick = e => { const b = e.target.closest("[data-answer]"); if (b) { yes = b.dataset.answer === "yes"; modal.hide(); } };
+                dialog.addEventListener("click", onClick);
+                dialog.addEventListener("shown.bs.modal", () => dialog.querySelector('[data-answer="no"]').focus(), { once: true });
+                dialog.addEventListener("hidden.bs.modal", () => {
+                    dialog.removeEventListener("click", onClick);
+                    if (!yes && back && back.isConnected) back.focus();
+                    resolve(yes);
+                }, { once: true });
+                modal.show();
+            });
+        };
+    })();
+</script>
+<script>
+    (function () {
+        "use strict";
+        const dialog = document.getElementById("error-dialog");
+        const body = document.getElementById("error-dialog-body");
+        let focusAfter = null;
+        dialog.addEventListener("shown.bs.modal", () => dialog.querySelector("[data-bs-dismiss]").focus());
+        dialog.addEventListener("hidden.bs.modal", () => {
+            const el = focusAfter; focusAfter = null;
+            if (!el || !el.isConnected) return;
+            // A field on a tab that is not open (E_Way Bill, E-Invoice, Custom): that tab first.
+            for (let pane = el.closest(".tab-pane"); pane; pane = pane.parentElement.closest(".tab-pane")) {
+                const tab = pane.id && document.querySelector(`[data-bs-toggle="tab"][data-bs-target="#${CSS.escape(pane.id)}"]`);
+                if (tab && !pane.classList.contains("active")) bootstrap.Tab.getOrCreateInstance(tab).show();
+            }
+            el.focus();
+            if (el.select) el.select();
+        });
+        const show = () => bootstrap.Modal.getOrCreateInstance(dialog).show();
+        // A message (or a list of them) from the form's script; OK puts the focus back on what it names (optional).
+        window.manisheeError = function (message, focus) {
+            const list = [].concat(message);
+            const box = list.length === 1
+                ? Object.assign(document.createElement("p"), { className: "mb-0", textContent: list[0] })
+                : Object.assign(document.createElement("ul"), { className: "mb-0 ps-3" });
+            if (list.length > 1) box.append(...list.map(m => Object.assign(document.createElement("li"), { textContent: m })));
+            body.replaceChildren(box);
+            focusAfter = focus || document.activeElement;
+            show();
+        };
+        if (@(messages.Count > 0 ? "true" : "false")) {
+            document.addEventListener("DOMContentLoaded", () => {
+                // The first field with an error: a tag-helper input, or the input beside a line's red message.
+                const named = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(fields))
+                    .map(n => document.querySelector(`#voucher-form [name="${CSS.escape(n)}"]:not([type=hidden])`)).find(Boolean);
+                const marked = named || document.querySelector("#voucher-form .input-validation-error");
+                const msg = document.querySelector("#voucher-form .field-validation-error, #voucher-form td > span.text-danger");
+                const near = msg && msg.parentElement.querySelector("input:not([type=hidden]), select, textarea");
+                focusAfter = marked || near;
+                show();
+            });
+        }
+    })();
+</script>

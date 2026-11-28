@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Manishee.Domain\Manishee.Domain.csproj" />
+    <ProjectReference Include="..\Manishee.Data\Manishee.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ExcelDataReader" Version="3.7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Edit Company's "Remove" logo: the desktop's Properties.Resources.Logo. -->
+    <EmbeddedResource Include="Companies\manishee-logo.jpg" LogicalName="Manishee.Services.Companies.manishee-logo.jpg" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

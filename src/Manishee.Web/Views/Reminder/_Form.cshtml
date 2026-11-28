@@ -1,0 +1,37 @@
+@model ReminderInput
+@* frm_remainders' fields: Name, Description, Reminder Date, Periodic and Reminder Before (days). *@
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" maxlength="70" autofocus />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="ReminderDate" class="form-label"></label>
+        <input asp-for="ReminderDate" type="date" class="form-control" />
+        <span asp-validation-for="ReminderDate" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="Periodic" class="form-label"></label>
+        <select asp-for="Periodic" class="form-select">
+            @for (var i = 0; i < ReminderPeriodic.Options.Count; i++)
+            {
+                <option value="@i" selected="@(Model.Periodic == i)">@ReminderPeriodic.Options[i]</option>
+            }
+        </select>
+        <span asp-validation-for="Periodic" class="text-danger"></span>
+    </div>
+    <div class="col-md-9">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="4" maxlength="1000"></textarea>
+        <span asp-validation-for="Description" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="RemindBefore" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="RemindBefore" type="number" min="0" step="1" class="form-control" inputmode="numeric" />
+            <span class="input-group-text">days</span>
+        </div>
+        <span asp-validation-for="RemindBefore" class="text-danger"></span>
+    </div>
+</div>

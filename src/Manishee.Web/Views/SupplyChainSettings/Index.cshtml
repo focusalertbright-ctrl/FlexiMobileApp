@@ -1,0 +1,101 @@
+@model Manishee.Web.Controllers.SupplyChainSettingsViewModel
+@using Manishee.Domain.Settings
+@{
+    // frm_Supplychainsetting: two tabs (SalesSupply, PurchaseSupply); a flow chosen in the tab's list loads its rules,
+    // Save stores them (InsertSupplychainsetting the first time, UpdateSupplychainsetting after).
+    var e = Model.Edit;
+    var purchase = Model.Purchase;
+    var side = purchase ? "purchase" : "sales";
+    var flows = purchase ? e.PurchaseFlows : e.SalesFlows;
+    var s = Model.Setting;
+    string Error(string key) => ViewData.ModelState.TryGetValue(key, out var st) && st.Errors.Count > 0 ? st.Errors[0].ErrorMessage : "";
+    // The desktop's flow names run together ("SalesOrderwithSalesInvoice"): shown with spaces.
+    static string Caption(string name) => System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z])(?=[A-Z])|(?<=[a-z])(?=with)|(?<=with)(?=[A-Z])", " ");
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("SupplyChainSettings")" />Supply Chain Settings</h1>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+</div>
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link @(purchase ? "" : "active")" aria-current="@(purchase ? null : "page")" asp-action="Index" asp-route-side="sales">Sales Supply</a></li>
+    <li class="nav-item"><a class="nav-link @(purchase ? "active" : "")" aria-current="@(purchase ? "page" : null)" asp-action="Index" asp-route-side="purchase">Purchase Supply</a></li>
+</ul>
+
+<form method="get" asp-action="Index" class="row g-2 align-items-end mb-3" style="max-width:40rem">
+    <input type="hidden" name="side" value="@side" />
+    <div class="col">
+        <label for="sc-flow" class="form-label">@(purchase ? "Purchase" : "Sales") *</label>
+        <select id="sc-flow" name="flow" class="form-select mandatory" onchange="this.form.requestSubmit()">
+            <option value="0">-- Select --</option>
+            @foreach (var f in flows)
+            {
+                <option value="@f.Id" selected="@(s?.Flow == f.Id)">@Caption(f.Name)</option>
+            }
+        </select>
+        <span class="text-danger small">@Error("Setting.Flow")</span>
+    </div>
+    <noscript><div class="col-auto"><button type="submit" class="btn btn-outline-secondary">Show</button></div></noscript>
+</form>
+@if (purchase && e.PurchaseFlows.Count < 3)
+{
+    <p class="small text-muted" style="max-width:40rem">Purchase flows already have rules for one way of buying, so only that way is listed:
+        Purchase Order into Purchase Bill, or the two flows through the Material Receipt Note.</p>
+}
+
+@if (s is null)
+{
+    <p class="text-muted">Choose the @(purchase ? "purchase" : "sales") flow to see or set its rules.</p>
+}
+else
+{
+    <form method="post" asp-action="Index" asp-route-side="@side" style="max-width:40rem">
+        <input type="hidden" name="Setting.Flow" value="@s.Flow" />
+        <fieldset class="mb-3">
+            <legend class="h6">The linked document must have the same</legend>
+            <div class="d-flex flex-wrap gap-4">
+                @foreach (var (name, label, value) in new[] { ("CustomerOnly", "Customer Only", s.CustomerOnly), ("CostCenterOnly", "Costcenter Only", s.CostCenterOnly),
+                             ("WarehouseOnly", "Warehouse Only", s.WarehouseOnly), ("ProductOnly", "Product", s.ProductOnly) })
+                {
+                    <div class="form-check">
+                        <input id="sc-@name" name="Setting.@name" type="checkbox" value="true" class="form-check-input" checked="@value" />
+                        <label for="sc-@name" class="form-check-label">@label</label>
+                    </div>
+                }
+            </div>
+        </fieldset>
+        <div class="vstack gap-2 mb-3">
+            @foreach (var (name, label, value) in new[] { ("Mandatory", "Mandatory", s.Mandatory), ("Enable", "Enable", s.Enable),
+                         ("DocumentLocked", "Document cannot be edited after link is enabled", s.DocumentLocked),
+                         ("LinkCannotExceed", "Link cannot exceed the value", s.LinkCannotExceed) })
+            {
+                <div class="form-check">
+                    <input id="sc-@name" name="Setting.@name" type="checkbox" value="true" class="form-check-input" checked="@value" />
+                    <label for="sc-@name" class="form-check-label">@label</label>
+                </div>
+            }
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+                <label for="sc-link" class="form-label">Doc link value *</label>
+                @{ var linkChosen = s.LinkValue is null ? null : SupplyChainLinkValues.ToForm(s.LinkValue); }
+                <select id="sc-link" name="Setting.LinkValue" class="form-select mandatory">
+                    @if (linkChosen is null) { <option value="" selected>-- Select --</option> }
+                    <option value="@SupplyChainLinkValues.None" selected="@(linkChosen == SupplyChainLinkValues.None)">(blank)</option>
+                    <option value="fqty" selected="@(linkChosen == "fqty")">fqty</option>
+                </select>
+                <span class="text-danger small">@Error("Setting.LinkValue")</span>
+            </div>
+            <div class="col-sm-6">
+                <label for="sc-tolerance" class="form-label">Tolerance *</label>
+                <input id="sc-tolerance" name="Setting.Tolerance" value="@s.Tolerance" class="form-control text-end mandatory" inputmode="decimal" maxlength="20" />
+                <span class="text-danger small">@Error("Setting.Tolerance")</span>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save</button>
+        <p class="small text-muted mt-3 mb-0">These rules apply when a document is linked into the next one (for example a sales order into a sales invoice), which is done in the desktop app.</p>
+    </form>
+}

@@ -1,0 +1,388 @@
+/* Point of sale: the desktop frm_pos layout filling the window (the layout's full-screen mode gives it the height):
+   header bar, then a left letter strip | the main area | the button column. Everything stays in view; only the item
+   grid takes up the height left over and scrolls when the bill is long. */
+.pos {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+}
+
+.pos label {
+    font-size: .78rem;
+    font-weight: 600;
+    color: #495057;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.pos .form-control-sm,
+.pos .form-select-sm {
+    font-size: .85rem;
+}
+
+.pos-field {
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+    min-width: 0;
+}
+
+/* A label beside its field (header bar). */
+.pos-inline {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    min-width: 0;
+}
+
+.pos-box {
+    border: 1px solid #dee2e6;
+    border-radius: .45rem;
+    background: #fff;
+    padding: .4rem .6rem;
+}
+
+/* ---- header bar */
+.pos-header {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .35rem 1rem;
+    padding: .35rem .7rem;
+    background: var(--manishee-blue-light);
+    border: 1px solid rgba(31, 95, 168, .2);
+    border-radius: .45rem;
+}
+
+.pos-title {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: var(--manishee-blue-dark);
+    white-space: nowrap;
+}
+
+/* One row: the fields give up width before anything wraps. */
+.pos-header .pos-inline { flex: 1 1 0; max-width: 15rem; }
+.pos-header .form-select,
+.pos-header .form-control { flex: 1 1 auto; width: auto; min-width: 5.5rem; }
+
+/* The running clock in red (it is a disabled box, so the browser's greyed-out text colour is overridden too). */
+.pos-header #pos-time {
+    color: #dc3545;
+    -webkit-text-fill-color: #dc3545;
+    opacity: 1;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.pos-header-buttons {
+    flex: none;
+    display: flex;
+    gap: .4rem;
+    margin-left: auto;
+}
+
+/* ---- body: strip | main | buttons, all the height that is left */
+.pos-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1.9rem minmax(0, 1fr) 8rem;
+    grid-template-rows: minmax(0, 1fr);
+    gap: .4rem;
+}
+
+.pos-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .2rem;
+    background: var(--manishee-blue);
+    color: #fff;
+    border-radius: .45rem;
+    font-weight: 700;
+    font-size: .95rem;
+    overflow: hidden;
+}
+
+.pos-brand-gap { height: .6rem; }
+
+.pos-main {
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+}
+
+/* ---- item entry and customer lines: one row each on a normal screen */
+.pos-entry,
+.pos-customer {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .4rem;
+}
+
+.pos-entry .pos-field,
+.pos-customer .pos-field { flex: 1 1 5rem; }
+.pos-entry .pos-wide,
+.pos-customer .pos-wide { flex: 2.5 1 10rem; }
+.pos-entry .pos-narrow { flex: .7 1 3.5rem; }
+
+.pos-add { min-width: 5.5rem; font-weight: 600; }
+
+/* Discount box with its % / ₹ switch. */
+.pos-entry .pos-dis { flex: 1 1 5.5rem; }
+.pos-dis-mode { min-width: 1.9rem; padding-left: .35rem; padding-right: .35rem; font-weight: 600; }
+
+/* The searchable list (Item in List mode): smaller, tighter rows so more items show at once.
+   ::deep because site.js builds the list after the page, outside this view's scope. */
+.pos ::deep .searchable-select-list .dropdown-item,
+.pos ::deep .searchable-select-list .dropdown-item-text {
+    font-size: .78rem;
+    padding: .15rem .6rem;
+    line-height: 1.3;
+}
+
+/* ---- items grid: the flexible part */
+.pos-grid {
+    flex: 1 1 auto;
+    min-height: 5rem;
+    overflow: auto;
+    border: 1px solid #dee2e6;
+    border-radius: .45rem;
+    background: #fff;
+}
+
+.pos-grid th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    font-size: .72rem;
+    padding: .2rem .4rem;
+    white-space: nowrap;
+}
+
+/* Small, tight rows so more of the bill is in view. ::deep because the rows are added by the page's script,
+   outside this view's scope. */
+.pos-grid ::deep td {
+    font-size: .75rem;
+    padding: .12rem .4rem;
+    line-height: 1.25;
+}
+
+/* Column widths: the figures fixed to what they hold (an edit box, an amount), Product takes everything left over.
+   A long product name is cut with "…" (the whole name shows on hover). Too narrow a window scrolls the grid sideways. */
+.pos-grid table { table-layout: fixed; width: 100%; min-width: 62rem; }
+.pos-col-sno { width: 2.6rem; }
+.pos-col-unit { width: 3.6rem; }
+.pos-col-edit { width: 5.3rem; }
+.pos-col-money { width: 5.1rem; }
+.pos-col-tax { width: 4.3rem; }
+.pos-grid ::deep td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The editable figures in each row (Quantity, Dis%, Discount): as small as the row's text, a light border until used. */
+.pos-grid ::deep .pos-cell-edit {
+    width: 4.5rem;
+    margin-left: auto;
+    padding: 0 .3rem;
+    min-height: 0;
+    height: 1.3rem;
+    font-size: .75rem;
+    border-color: #d5dde8;
+}
+
+.pos-grid ::deep .pos-cell-edit:focus { border-color: #7fa6d6; box-shadow: 0 0 0 .15rem rgba(31, 95, 168, .18); }
+.pos-grid ::deep td:has(> .pos-cell-edit) { padding-top: .05rem; padding-bottom: .05rem; }
+
+/* The row's remove (bin) button. */
+.pos-col-remove { width: 2rem; }
+.pos-grid ::deep .pos-remove { line-height: 1; }
+.pos-grid ::deep .pos-remove svg { width: .95rem; height: .95rem; }
+
+/* A row whose quantity just went up (the same item added again) flashes briefly. */
+.pos-grid ::deep tr.pos-bumped > td {
+    animation: pos-bump 1.2s ease-out;
+}
+
+@keyframes pos-bump {
+    from { background-color: #fff3cd; }
+    to { background-color: transparent; }
+}
+
+/* ---- totals */
+.pos-bottom {
+    flex: none;
+    display: flex;
+    align-items: stretch;
+    gap: .5rem 1rem;
+}
+
+.pos-ewaybill { min-width: 7.5rem; }
+
+/* Label/field pairs in two rows. */
+.pos-pair {
+    display: grid;
+    grid-template-columns: auto 9rem;
+    align-items: center;
+    gap: .3rem .6rem;
+}
+
+.pos-sums {
+    grid-template-columns: auto 8rem auto 8rem;
+    margin-left: auto;
+}
+
+/* "Packing (52.50)" when given in percent: keep the label from pushing the boxes about. */
+.pos-sums #pos-packing-label { min-width: 4rem; }
+
+.pos-bill {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-end;
+    min-width: 11rem;
+    padding: .2rem .8rem;
+    border-radius: .45rem;
+    background: #fff5f5;
+    border: 1px solid #f5c2c7;
+}
+
+.pos-bill label {
+    font-size: .9rem;
+    color: #212529;
+}
+
+.pos-bill .pos-roundoff {
+    font-size: .75rem;
+    color: #6c757d;
+    font-variant-numeric: tabular-nums;
+}
+
+.pos-bill .pos-roundoff output { font-size: .75rem; font-weight: 600; color: #495057; }
+
+.pos-bill-figure {
+    display: flex;
+    align-items: baseline;
+    gap: .15rem;
+    font-size: 1.7rem;
+    font-weight: 700;
+    color: #dc3545;
+    line-height: 1.1;
+}
+
+.pos-bill-figure output { font-variant-numeric: tabular-nums; }
+.pos-rupee { font-size: .85em; }
+
+/* ---- right-hand buttons: they share the column's height (up to a normal size); Save, larger, keeps to the foot */
+.pos-actions {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+}
+
+.pos-actions .btn {
+    flex: 1 1 0;
+    min-height: 1.9rem;
+    max-height: 2.6rem;
+    width: 100%;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: .88rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pos-actions .pos-save {
+    flex: 2.5 1 0;
+    max-height: 7rem;
+    min-height: 3rem;
+    margin-top: auto;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+/* ---- customer: the chosen account's box opens the search when clicked */
+.pos-pick[readonly] {
+    background-color: #fff;
+    cursor: pointer;
+}
+
+/* ---- customer search window: compact rows, the one under the arrow keys highlighted */
+.pos-cust-table th { font-size: .75rem; position: sticky; top: 0; z-index: 1; }
+.pos-cust-table ::deep td { font-size: .8rem; padding: .2rem .5rem; cursor: pointer; }
+
+/* ---- payment panel */
+/* One line per mode: its button, then its amount box. */
+.pos-paymodes {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+.pos-paymode {
+    display: grid;
+    grid-template-columns: 11.5rem 1fr;
+    align-items: center;
+    gap: .5rem;
+}
+
+.pos-paymode > label { justify-content: flex-start; }
+
+/* The footer's Payment Mode button: the chosen mode's name shortened with "…" if it is long (whole in its tip). */
+#pos-paymode-btn { min-width: 0; }
+#pos-paymode-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The key that picks a mode (Alt+n), and F9 on the footer's Payment Mode button: a small tag at the right. */
+.pos-paykey {
+    margin-left: auto;
+    padding: 0 .3rem;
+    font-size: .65rem;
+    line-height: 1.4;
+    color: inherit;
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: .2rem;
+    opacity: .7;
+}
+.pos-pay-amount[readonly] { background-color: #f3f6fa; }
+.pos-pay-amount:not([readonly]) { border-color: #7fa6d6; }
+
+.pos-payamounts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    align-content: start;
+    gap: .4rem .75rem;
+}
+
+/* ---- smaller windows: the totals wrap; a narrow screen stacks everything and the page scrolls instead */
+@media (max-width: 1279.98px) {
+    .pos-bottom { flex-wrap: wrap; }
+    .pos-sums { margin-left: 0; }
+}
+
+@media (max-width: 991.98px) {
+    .pos-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .pos-brand { display: none; }
+    .pos-grid { min-height: 14rem; }
+    .pos-actions { flex-direction: row; flex-wrap: wrap; }
+    .pos-actions .btn { flex: 1 1 7rem; width: auto; min-height: 2.2rem; }
+    .pos-actions .pos-save { flex: 1 1 100%; min-height: 3rem; margin-top: 0; }
+    .pos-sums { grid-template-columns: auto 1fr; }
+    .pos-bill { flex: 1 1 100%; }
+}

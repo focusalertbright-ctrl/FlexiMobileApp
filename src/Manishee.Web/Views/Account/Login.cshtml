@@ -1,0 +1,73 @@
+@model Manishee.Web.Controllers.LoginViewModel
+@using Manishee.Web.Infrastructure
+@{
+    ViewData["Title"] = "Sign in";
+}
+
+@* Laid out like the desktop's frm_login: a "Login" title bar, the Manishee Billing logo beside the fields (User Name,
+   Password, Company), and the copyright line at the bottom; coloured like the other screens (site.css). *@
+<div class="login-card mx-auto mb-4">
+    <div class="login-card-title"><h1 class="h6 mb-0">Login</h1></div>
+    <div class="login-card-body">
+        <div class="row g-4 align-items-center">
+            <div class="col-md-4">
+                <div class="login-logo-tile"><img src="~/images/manishee-billing-logo.png" alt="Manishee Billing" class="login-logo" /></div>
+            </div>
+            <div class="col-md-8">
+                <form asp-action="Login" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+                    <input type="hidden" asp-for="ReturnUrl" />
+
+                    @* Each field with an icon in place of its caption; the caption stays for screen readers (visually hidden
+                       label) and shows inside the box as the placeholder. *@
+                    <div class="mb-2">
+                        <label asp-for="UserName" class="visually-hidden">User Name</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text login-icon" title="User Name" aria-hidden="true">@Html.Raw(ToolbarIcons.User)</span>
+                            <input asp-for="UserName" class="form-control" placeholder="User Name" autocomplete="username" autofocus="@string.IsNullOrEmpty(Model.UserName)" />
+                        </div>
+                        <span asp-validation-for="UserName" class="login-error"></span>
+                    </div>
+
+                    <div class="mb-2">
+                        <label asp-for="Password" class="visually-hidden">Password</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text login-icon" title="Password" aria-hidden="true">@Html.Raw(ToolbarIcons.Lock)</span>
+                            <input asp-for="Password" class="form-control" placeholder="Password" autocomplete="current-password" autofocus="@(!string.IsNullOrEmpty(Model.UserName))" />
+                        </div>
+                        <span asp-validation-for="Password" class="login-error"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Company" class="visually-hidden">Company</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text login-icon" title="Company" aria-hidden="true">@Html.Raw(ToolbarIcons.Company)</span>
+                            <select asp-for="Company" class="form-select"
+                                    asp-items="@(new SelectList(Model.Companies, "DatabaseName", "Name"))">
+                                <option value="">-- Select company --</option>
+                            </select>
+                        </div>
+                        <span asp-validation-for="Company" class="login-error"></span>
+                        @if (Model.Companies.Count == 0)
+                        {
+                            <div class="login-error">No Manishee company databases were found on the configured server.</div>
+                        }
+                    </div>
+
+                    @* Remember me: stay signed in on this computer for 14 days and fill in the user and company next time. *@
+                    <div class="form-check mb-3">
+                        <input asp-for="RememberMe" class="form-check-input" />
+                        <label asp-for="RememberMe" class="form-check-label small" title="Stay signed in on this computer for 14 days. Don't tick it on a shared computer.">Remember me</label>
+                    </div>
+
+                    <button type="submit" class="btn login-button w-100">Login</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="login-card-footer">Copyright@2026 to Tera ERP Solutions V.1.1</div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

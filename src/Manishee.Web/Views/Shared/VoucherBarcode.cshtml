@@ -1,0 +1,83 @@
+@model Manishee.Web.Controllers.VoucherBarcodeViewModel
+@using System.Globalization
+@using Manishee.Domain.Settings
+@{
+    // frm_BrQr: the voucher's labels on a sheet - from the top 1.1 cm, the first column at the left margin, the next ones
+    // one label width + gap further; each label the barcode (layout height) and three 0.4 cm lines: the barcode's text,
+    // Customize1, Customize2. One label per unit of each product line.
+    Layout = null;
+    var sheet = Model.Sheet;
+    var l = sheet?.Layout;
+    string Cm(double v) => v.ToString("0.###", CultureInfo.InvariantCulture) + "cm";
+    var svgCache = new Dictionary<string, string?>();
+    string? Svg(string code) => svgCache.TryGetValue(code, out var s) ? s : svgCache[code] = Code128.Svg(code);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] @Model.Number</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+        body { background: #fff; color: #000; }
+        .barcode-bar { padding: 8px 16px; border-bottom: 1px solid #dee2e6; }
+        .barcode-sheet { padding-top: 1.1cm; }
+        .barcode-label { overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+        .barcode-label .barcode-img { display: block; width: 100%; }
+        .barcode-label .barcode-svg { display: block; width: 100%; height: 100%; }
+        .barcode-label .barcode-line { height: 0.4cm; line-height: 0.4cm; font-size: 0.3cm; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: Arial, sans-serif; }
+        @@media print {
+            @@page { margin: 0; }
+            .barcode-bar { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="barcode-bar d-flex flex-wrap align-items-center gap-2">
+        <strong class="me-2">Barcode · @Model.Type.Title @Model.Number</strong>
+        @if (sheet is not null)
+        {
+            if (sheet.Choices.Count > 1)
+            {
+                <form method="get" class="d-flex align-items-center gap-1">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <label for="layout" class="small">Layout</label>
+                    <select id="layout" name="layout" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                        @foreach (var c in sheet.Choices) { <option value="@c.Id" selected="@(c.Id == l!.Id)">@c.Name</option> }
+                    </select>
+                </form>
+            }
+            else
+            {
+                <span class="small text-muted">Layout @l!.Name</span>
+            }
+            <span class="small text-muted">· @sheet.Labels.Count label(s) · @Cm(l.WidthCm) × @Cm(l.HeightCm), @l.ColumnCount per row</span>
+            <button type="button" class="btn btn-sm btn-primary ms-auto" onclick="window.print()">Print</button>
+        }
+        <button type="button" class="btn btn-sm btn-outline-secondary @(sheet is null ? "ms-auto" : "")" onclick="window.close()">Close</button>
+    </div>
+
+    @if (sheet is null)
+    {
+        <div class="alert alert-warning m-3" role="alert">@Model.Error</div>
+    }
+    else
+    {
+        <div class="barcode-sheet" style="display:grid; grid-template-columns: repeat(@l!.ColumnCount, @Cm(l.WidthCm)); column-gap: @Cm(l.GapCm); padding-left: @Cm(l.LeftMarginCm);">
+            @foreach (var label in sheet.Labels)
+            {
+                var svg = Svg(label.Code);
+                <div class="barcode-label" style="width: @Cm(l.WidthCm);">
+                    <div class="barcode-img" style="height: @Cm(l.HeightCm);">
+                        @if (svg is not null) { @Html.Raw(svg) }
+                    </div>
+                    <div class="barcode-line" title="@label.Code">@label.Code</div>
+                    <div class="barcode-line">@label.Line1</div>
+                    <div class="barcode-line">@label.Line2</div>
+                </div>
+            }
+        </div>
+    }
+</body>
+</html>

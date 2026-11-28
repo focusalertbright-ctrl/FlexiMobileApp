@@ -1,0 +1,56 @@
+@model Manishee.Web.Controllers.VoucherFormViewModel
+@using System.Globalization
+@using Manishee.Domain.Vouchers
+@* The header custom fields (frm_salinv's Custom / Custom1 tabs: Transaction Settings fcustomN), one box per data type,
+   Readonly / Mandatory from their view. Used by the cash and journal forms (the product form shows them on tabs). *@
+@{
+    var input = Model.Input;
+    var visible = Model.Settings.CustomFields.Where(cf => cf.Visible && cf.Kind != CustomFieldKind.Image).ToList();
+}
+@if (visible.Count > 0)
+{
+    <h2 class="h6">Other details</h2>
+    <div class="row g-2 mb-3" style="max-width:72rem">
+        @foreach (var cf in visible)
+        {
+            var val = input.Custom.TryGetValue(cf.Slot, out var cv) ? cv ?? "" : "";
+            var id = $"custom-{cf.Slot}";
+            var name = $"Input.Custom[{cf.Slot}]";
+            var css = $"form-control form-control-sm{(cf.Mandatory ? " mandatory" : "")}";
+            <div class="col-sm-6 col-lg-3">
+                <label for="@id" class="form-label small mb-1">@cf.Label@(cf.Mandatory ? " *" : "")</label>
+                @switch (cf.Kind)
+                {
+                    case CustomFieldKind.Combobox:
+                        var options = Model.CustomOptions.TryGetValue(cf.Slot, out var o) ? o : Array.Empty<Manishee.Domain.Masters.LookupItem>();
+                        <select id="@id" name="@(cf.ReadOnly ? null : name)" class="form-select form-select-sm@(cf.Mandatory ? " mandatory" : "")" disabled="@cf.ReadOnly">
+                            <option value="0">Select...</option>
+                            @foreach (var opt in options)
+                            {
+                                <option value="@opt.Id" selected="@(opt.Id.ToString(CultureInfo.InvariantCulture) == val)">@opt.Name</option>
+                            }
+                        </select>
+                        @if (cf.ReadOnly) { <input type="hidden" name="@name" value="@val" /> }
+                        break;
+                    case CustomFieldKind.MultilineText:
+                        <textarea id="@id" name="@name" class="@css" rows="1" maxlength="@cf.MaxLength" readonly="@cf.ReadOnly">@val</textarea>
+                        break;
+                    case CustomFieldKind.Date:
+                    case CustomFieldKind.MaskedDate:
+                        <input id="@id" name="@name" value="@val" type="date" class="@css" readonly="@cf.ReadOnly" />
+                        break;
+                    case CustomFieldKind.Number:
+                        <input id="@id" name="@name" value="@val" class="@css text-end" inputmode="numeric" pattern="-?[0-9]*" maxlength="@cf.MaxLength" readonly="@cf.ReadOnly" />
+                        break;
+                    case CustomFieldKind.Decimal:
+                        <input id="@id" name="@name" value="@val" class="@css text-end" inputmode="decimal" maxlength="@cf.MaxLength" readonly="@cf.ReadOnly" />
+                        break;
+                    default:
+                        <input id="@id" name="@name" value="@val" class="@css" maxlength="@cf.MaxLength" readonly="@cf.ReadOnly" />
+                        break;
+                }
+                @Html.ValidationMessage(name, new { @class = "text-danger small" })
+            </div>
+        }
+    </div>
+}

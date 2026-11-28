@@ -1,0 +1,83 @@
+@model Manishee.Web.Controllers.NewCompanyViewModel
+@using Manishee.Domain.Companies
+@{
+    // frm_companydetails (compflg "1"): Company Name, Database (the next ManisheeNNNNN, not editable), Address and the financial
+    // year (From decides To, the name and the year code). Create runs only the desktop's TableScript.xml in the new database.
+    string? Error(string field) => ViewData.ModelState.TryGetValue("Input." + field, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+    var start = Model.Input.Start.Year > 1900 ? Model.Input.Start : FinancialYearNaming.DefaultStart(DateTime.Today);
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("NewCompany")" />New Company</h1>
+    <div class="d-flex gap-2">
+        <button type="submit" form="new-company-form" class="btn btn-primary" id="create-button" disabled="@(Model.Database is null)">Create</button>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<form method="post" asp-action="Index" id="new-company-form" class="card card-body mb-3 compact-form" style="max-width:40rem" autocomplete="off">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="row g-2">
+        @{ var nameError = Error("Name"); }
+        <div class="col-12">
+            <label for="nc-name" class="form-label small mb-1">Company Name *</label>
+            <input id="nc-name" name="Input.Name" value="@Model.Input.Name" maxlength="200" class="form-control form-control-sm mandatory@(nameError is null ? "" : " is-invalid")" autofocus />
+            @if (nameError is not null) { <div class="invalid-feedback">@nameError</div> }
+        </div>
+        <div class="col-sm-6">
+            <label for="nc-database" class="form-label small mb-1">Database</label>
+            <input id="nc-database" value="@(Model.Database ?? "Database Name Cannot be Empty")" class="form-control form-control-sm" readonly tabindex="-1" />
+        </div>
+        @{ var addressError = Error("Address"); }
+        <div class="col-12">
+            <label for="nc-address" class="form-label small mb-1">Address *</label>
+            <textarea id="nc-address" name="Input.Address" rows="3" class="form-control form-control-sm mandatory@(addressError is null ? "" : " is-invalid")">@Model.Input.Address</textarea>
+            @if (addressError is not null) { <div class="invalid-feedback">@addressError</div> }
+        </div>
+        @{ var startError = Error("Start"); }
+        <div class="col-sm-6">
+            <label for="nc-start" class="form-label small mb-1">From *</label>
+            <input id="nc-start" name="Input.Start" type="date" value="@start.ToString("yyyy-MM-dd")" class="form-control form-control-sm mandatory@(startError is null ? "" : " is-invalid")" required />
+            @if (startError is not null) { <div class="invalid-feedback">@startError</div> }
+        </div>
+        <div class="col-sm-6">
+            <label for="nc-end" class="form-label small mb-1">To</label>
+            <input id="nc-end" type="date" value="@FinancialYearNaming.End(start).ToString("yyyy-MM-dd")" class="form-control form-control-sm" readonly tabindex="-1" />
+        </div>
+        <div class="col-sm-8">
+            <label for="nc-fyname" class="form-label small mb-1">Financial Year Name</label>
+            <input id="nc-fyname" value="@FinancialYearNaming.Name(start)" class="form-control form-control-sm" readonly tabindex="-1" />
+        </div>
+        <div class="col-sm-4">
+            <label for="nc-fycode" class="form-label small mb-1">Financial Year</label>
+            <input id="nc-fycode" value="@FinancialYearNaming.Code(start)" class="form-control form-control-sm" readonly tabindex="-1" />
+        </div>
+    </div>
+</form>
+<p class="small text-muted" style="max-width:40rem">
+    Create makes the database on the server with the desktop's table script and print designs. At the first login to the
+    new company, Edit Company opens to fill in its details and Finance Tag, as on the desktop.
+</p>
+<p id="create-progress" class="small text-primary" hidden>Creating Company Please Wait.........</p>
+
+<script>
+    (() => {
+        // SetFinancialYear: To = From + 12 months - 1 day; name "(dd/MM/yyyy) - (dd/MM/yyyy)"; code = the From year.
+        const start = document.getElementById("nc-start");
+        const p = n => String(n).padStart(2, "0");
+        const iso = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        const dmy = d => `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+        start.addEventListener("change", () => {
+            if (!start.value) return;
+            const s = new Date(start.value + "T00:00:00"), e = new Date(s);
+            e.setMonth(e.getMonth() + 12); e.setDate(e.getDate() - 1);
+            document.getElementById("nc-end").value = iso(e);
+            document.getElementById("nc-fyname").value = `(${dmy(s)}) - (${dmy(e)})`;
+            document.getElementById("nc-fycode").value = String(s.getFullYear());
+        });
+        document.getElementById("new-company-form").addEventListener("submit", () => {
+            document.getElementById("create-button").disabled = true;
+            document.getElementById("create-progress").hidden = false;
+        });
+    })();
+</script>

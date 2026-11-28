@@ -1,0 +1,1134 @@
+@using Manishee.Web.Infrastructure
+@model Manishee.Web.Controllers.PosViewModel
+@{
+    // The desktop's frm_pos laid out for the web: header bar, item entry, customer line, item grid, totals, and the
+    // button column on the right. It fills the window (ViewData["FullScreen"]): everything stays in view and only the
+    // item grid scrolls. Layout only for now: nothing loads, calculates or saves.
+    var now = DateTime.Now;
+}
+
+<div class="pos">
+    @* Header bar: title, item search mode, price list, invoice number, date and time. *@
+    <div class="pos-header">
+        <h1 class="pos-title"><partial name="_ScreenIcon" model="@("Pos")" />POINT OF SALE</h1>
+        <div class="pos-inline">
+            <label for="pos-searchtype">Item Search By</label>
+            <select id="pos-searchtype" class="form-select form-select-sm">
+                <option>Text</option>
+                <option>List</option>
+            </select>
+        </div>
+        <div class="pos-inline">
+            <label for="pos-price">Price</label>
+            @* Which Product Master rate is the item's MRP: Retail — the Selling Rate; Wholesale — Rate1. *@
+            <select id="pos-price" class="form-select form-select-sm">
+                <option value="Retail" selected>Retail Price</option>
+                <option value="Wholesale">Wholesale Price</option>
+            </select>
+        </div>
+        <div class="pos-inline">
+            <label for="pos-invoiceno">Invoice No :</label>
+            <input id="pos-invoiceno" class="form-control form-control-sm" disabled />
+        </div>
+        <div class="pos-inline">
+            <label for="pos-date">Date :</label>
+            <input id="pos-date" type="date" class="form-control form-control-sm" value="@now.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="pos-inline">
+            <label for="pos-time">Time :</label>
+            @* A running clock (this computer's time), ticking every second. *@
+            <input id="pos-time" type="time" step="1" class="form-control form-control-sm" value="@now.ToString("HH:mm:ss")" disabled />
+        </div>
+        <div class="pos-header-buttons">
+            @* The browser's full screen (hides its own toolbars too), as the desktop's maximised POS window. *@
+            <button type="button" id="pos-fullscreen" class="btn btn-sm btn-outline-secondary btn-with-icon" title="Full screen (F11)">@Html.Raw(ToolbarIcons.Expand)<span>Full screen</span></button>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-secondary btn-with-icon" title="Close the point of sale">@Html.Raw(ToolbarIcons.Cancel)Close</a>
+        </div>
+    </div>
+
+    <div class="pos-body">
+        @* The desktop's left strip: the letters F L E X I  P O S down the side. *@
+        <div class="pos-brand" aria-hidden="true">
+            @foreach (var c in "MANISHEE") { <span>@c</span> }
+            <span class="pos-brand-gap"></span>
+            @foreach (var c in "POS") { <span>@c</span> }
+        </div>
+
+        <div class="pos-main">
+            @* Item entry: pick an item (or scan its barcode), quantity, unit, rate and discount, then Add. *@
+            <div class="pos-entry pos-box">
+                @* Item, as "Item Search By" says: List — search every item and pick one (type any part of the name);
+                   Text — type the item's name and press Enter (an exact name selects it, anything else clears the box).
+                   The chosen item's id is in pos-item-id. *@
+                <div class="pos-field pos-wide">
+                    <label for="pos-item-text" id="pos-item-label">Item</label>
+                    <input id="pos-item-text" class="form-control form-control-sm" autocomplete="off"
+                           placeholder="@(Model.SearchModes.Product ? "Type the item code, then Enter" : "Type the item name, then Enter")"
+                           title="An item's name or code, then Enter"
+                           aria-describedby="pos-item-status" />
+                    <select id="pos-item" class="form-select form-select-sm" data-searchable aria-describedby="pos-item-status"><option value=""></option></select>
+                    <input type="hidden" id="pos-item-id" name="item" />
+                    <span id="pos-item-status" class="visually-hidden" role="status" aria-live="polite"></span>
+                </div>
+                <div class="pos-field pos-wide">
+                    <label for="pos-barcode">Barcode</label>
+                    @* Typed or scanned, then Enter: the item with that barcode is selected; an unknown barcode clears the box. *@
+                    <input id="pos-barcode" class="form-control form-control-sm" autocomplete="off" placeholder="Scan or type, then Enter" aria-describedby="pos-item-status" />
+                </div>
+                <div class="pos-field">
+                    <label for="pos-qty">Qty</label>
+                    <input id="pos-qty" class="form-control form-control-sm text-end" inputmode="decimal" />
+                </div>
+                <div class="pos-field">
+                    <label for="pos-unit">Units</label>
+                    <select id="pos-unit" class="form-select form-select-sm"><option value=""></option></select>
+                </div>
+                <div class="pos-field">
+                    <label for="pos-mrp">MRP</label>
+                    @* From Product Master (Selling Rate, or Rate1 for wholesale); not typed. *@
+                    <input id="pos-mrp" class="form-control form-control-sm text-end" readonly tabindex="-1" title="From Product Master" />
+                </div>
+                @* Discount as a percentage of the MRP (the default) or an amount off the MRP per unit: the button beside
+                   the box switches between them. *@
+                <div class="pos-field pos-dis">
+                    <label for="pos-dis" id="pos-dis-label">Dis%</label>
+                    <div class="input-group input-group-sm flex-nowrap">
+                        <input id="pos-dis" class="form-control form-control-sm text-end" inputmode="decimal" />
+                        <button type="button" id="pos-dis-mode" class="btn btn-outline-secondary pos-dis-mode" tabindex="-1"
+                                title="Discount in percent; click for an amount" aria-label="Discount in percent; click for an amount">%</button>
+                    </div>
+                </div>
+                <div class="pos-field">
+                    <label for="pos-rate">Rate</label>
+                    @* Worked out, not typed: MRP less the discount. *@
+                    <input id="pos-rate" class="form-control form-control-sm text-end" readonly tabindex="-1" title="MRP less the discount" />
+                </div>
+                <div class="pos-field">
+                    <label for="pos-total">Total Amount</label>
+                    <input id="pos-total" class="form-control form-control-sm text-end" readonly tabindex="-1" title="Qty × Rate" />
+                </div>
+                <button type="button" class="btn btn-sm btn-primary pos-add btn-with-icon">@Html.Raw(ToolbarIcons.CartAdd)Add</button>
+            </div>
+
+            @* Order type, sales man, customer and counter; an existing customer can be searched for. *@
+            <div class="pos-customer pos-box">
+                <div class="pos-field">
+                    <label for="pos-ordertype">Order Type</label>
+                    <select id="pos-ordertype" name="orderType" class="form-select form-select-sm">
+                        <option value="POS" selected>POS</option>
+                        <option value="Credit">Credit</option>
+                    </select>
+                </div>
+                <div class="pos-field">
+                    <label for="pos-salesman">Sales Man</label>
+                    @* The Sales Man Master; none chosen by default. *@
+                    <select id="pos-salesman" name="salesman" class="form-select form-select-sm">
+                        <option value="0"></option>
+                        @foreach (var s in Model.Salesmen)
+                        {
+                            <option value="@s.Id">@s.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="pos-field pos-wide">
+                    <label for="pos-customer">Customer</label>
+                    <input id="pos-customer" class="form-control form-control-sm" />
+                </div>
+                <div class="pos-field">
+                    <label for="pos-counter">Counter</label>
+                    <select id="pos-counter" class="form-select form-select-sm">
+                        <option>Text</option>
+                        <option>List</option>
+                    </select>
+                </div>
+                @* The customer's account: chosen with Search (or by clicking the box), or made with New (Account Master).
+                   Required when the Order Type is Credit. *@
+                <div class="pos-field pos-wide">
+                    <label for="pos-searchcustomer">Search Customer<span class="text-danger ms-1" id="pos-customer-required" hidden title="Required for a credit sale">*</span></label>
+                    <input id="pos-searchcustomer" class="form-control form-control-sm pos-pick" readonly placeholder="Search or New"
+                           title="Click (or Search) to find the customer" aria-describedby="pos-item-status" />
+                    <input type="hidden" id="pos-customer-id" name="customer" />
+                </div>
+                <button type="button" id="pos-cust-search" class="btn btn-sm btn-outline-secondary btn-with-icon" title="Search for a customer">@Html.Raw(ToolbarIcons.Search)Search</button>
+                @if (CurrentUser.HasRight(Manishee.Domain.TreeMasters.TreeMasters.Account.RightsModule, "add"))
+                {
+                    <button type="button" id="pos-cust-new" class="btn btn-sm btn-outline-secondary btn-with-icon" title="New customer (Account Master)"
+                            data-url="@Url.Action("Create", "AccountMaster", new { popup = 1, from = Manishee.Web.Infrastructure.MasterPopup.FromPos })">@Html.Raw(ToolbarIcons.UserAdd)New</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-sm btn-outline-secondary btn-with-icon" disabled title="You may not add accounts">@Html.Raw(ToolbarIcons.UserAdd)New</button>
+                }
+            </div>
+
+            @* The bill's items: takes the height that is left, and scrolls on its own when the bill is long.
+               Keys: ↓ from the customer line comes in; ↑ / ↓ move between rows; Ctrl+Delete removes the row. *@
+            <div class="pos-grid" title="↑ / ↓ move between rows · Ctrl+Delete removes the row">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            @* Fixed widths for the figures (fitted to their boxes and amounts); Product takes the rest. *@
+                            <th class="pos-col-sno">SNo</th>
+                            <th class="pos-col-product">Product</th>
+                            <th class="pos-col-unit">Unit</th>
+                            <th class="text-end pos-col-edit">Quantity</th>
+                            <th class="text-end pos-col-money">MRP</th>
+                            <th class="text-end pos-col-edit" title="Discount as a percentage of the MRP">Dis%</th>
+                            <th class="text-end pos-col-money">Rate</th>
+                            <th class="text-end pos-col-money">Gross</th>
+                            <th class="text-end pos-col-edit">Discount</th>
+                            <th class="pos-col-tax">Tax</th>
+                            <th class="text-end pos-col-money">Amount</th>
+                            <th class="pos-col-remove"><span class="visually-hidden">Remove</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="pos-lines">
+                        <tr class="pos-empty"><td colspan="12" class="text-center text-muted py-3">No items added yet. Pick an item above and press Add.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            @* Totals: e-way bill, overall discount, payment mode; sub total, discount, packing, GST; the bill amount. *@
+            <div class="pos-bottom pos-box">
+                <button type="button" class="btn btn-outline-secondary pos-ewaybill btn-with-icon">@Html.Raw(ToolbarIcons.Truck)E-Way Bill</button>
+                <div class="pos-pair">
+                    @* Over All Discount: an amount off the bill (the default) or a percentage of it; the button switches.
+                       In percent, the amount it comes to shows in the label. *@
+                    <label for="pos-overalldisc" id="pos-overalldisc-label">Over All Discount</label>
+                    <div class="input-group input-group-sm flex-nowrap">
+                        <input id="pos-overalldisc" class="form-control form-control-sm text-end" inputmode="decimal" />
+                        <button type="button" id="pos-overalldisc-mode" class="btn btn-outline-secondary pos-dis-mode active" tabindex="-1"
+                                title="Over all discount as an amount; click for percent of the bill" aria-label="Over all discount as an amount; click for percent of the bill">₹</button>
+                    </div>
+                    <label>Payment Mode</label>
+                    @* Shows the payment once it is accepted (OK in the panel): the mode, details in its tip. *@
+                    <button type="button" id="pos-paymode-btn" class="btn btn-sm btn-outline-primary btn-with-icon justify-content-center" data-bs-toggle="modal" data-bs-target="#pos-payment"
+                            aria-keyshortcuts="F9">@Html.Raw(ToolbarIcons.Wallet)<span>Choose...</span><kbd class="pos-paykey">F9</kbd></button>
+                </div>
+                <div class="pos-pair pos-sums">
+                    <label for="pos-subtotal">Sub Total</label><input id="pos-subtotal" class="form-control form-control-sm text-end" readonly />
+                    <label for="pos-discount">Discount</label><input id="pos-discount" class="form-control form-control-sm text-end" readonly />
+                    @* Packing: an amount (the default) or a percentage of the bill after discount; the button switches.
+                       In percent, the amount it comes to shows in the label. *@
+                    <label for="pos-packing" id="pos-packing-label">Packing</label>
+                    <div class="input-group input-group-sm flex-nowrap">
+                        <input id="pos-packing" class="form-control form-control-sm text-end" inputmode="decimal" />
+                        <button type="button" id="pos-packing-mode" class="btn btn-outline-secondary pos-dis-mode active" tabindex="-1"
+                                title="Packing as an amount; click for percent" aria-label="Packing as an amount; click for percent">₹</button>
+                    </div>
+                    <label for="pos-gst">GST</label><input id="pos-gst" class="form-control form-control-sm text-end" readonly />
+                </div>
+                <div class="pos-bill">
+                    <label for="pos-billamount">Bill Amount</label>
+                    @* The rupee sign sits beside the figure (the figure itself stays a plain number for the payment panel). *@
+                    <div class="pos-bill-figure"><span class="pos-rupee" aria-hidden="true">₹</span><output id="pos-billamount" aria-label="Bill amount in rupees">0.00</output></div>
+                    @* The bill is rounded to the rupee automatically; this is the adjustment made. *@
+                    <div class="pos-roundoff"><span>Round Off</span> <output id="pos-roundoff" aria-label="Round off">0.00</output></div>
+                </div>
+            </div>
+        </div>
+
+        @* The desktop's right-hand button column; they share the height, Save the largest at the foot. *@
+        <div class="pos-actions">
+            <button type="button" class="btn btn-outline-primary btn-with-icon">@Html.Raw(ToolbarIcons.Add)New</button>
+            <button type="button" class="btn btn-outline-primary btn-with-icon">@Html.Raw(ToolbarIcons.Estimate)Estimation</button>
+            <button type="button" class="btn btn-outline-primary btn-with-icon">@Html.Raw(ToolbarIcons.Previous)Previous</button>
+            <button type="button" class="btn btn-outline-primary btn-with-icon">@Html.Raw(ToolbarIcons.Next)Next</button>
+            <button type="button" class="btn btn-outline-primary btn-with-icon">@Html.Raw(ToolbarIcons.Print)Print</button>
+            <button type="button" class="btn btn-outline-danger btn-with-icon">@Html.Raw(ToolbarIcons.Delete)Delete</button>
+            <button type="button" class="btn btn-outline-primary btn-with-icon">@Html.Raw(ToolbarIcons.Chat)Whatsapp</button>
+            <button type="button" class="btn btn-outline-primary btn-with-icon">@Html.Raw(ToolbarIcons.Email)Email</button>
+            <button type="button" class="btn btn-outline-primary btn-with-icon">@Html.Raw(ToolbarIcons.Suspend)Hold Bill</button>
+            <button type="button" class="btn btn-outline-primary btn-with-icon">@Html.Raw(ToolbarIcons.Resume)Un Hold</button>
+            <button type="button" id="pos-save" class="btn btn-success pos-save btn-with-icon">@Html.Raw(ToolbarIcons.Save)Save</button>
+        </div>
+    </div>
+</div>
+
+@* Customer search: type any part of the name, code or mobile; click a row, or move with the arrow keys and press Enter. *@
+<div class="modal fade" id="pos-customer-search" tabindex="-1" aria-labelledby="pos-customer-search-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h2 class="modal-title h5" id="pos-customer-search-title">Search Customer</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <input type="search" id="pos-cust-find" class="form-control mb-2" placeholder="Name, code or mobile" autocomplete="off"
+                       role="combobox" aria-controls="pos-cust-results" aria-expanded="true" aria-label="Search customers" />
+                <div class="small text-muted mb-1" id="pos-cust-count" role="status" aria-live="polite"></div>
+                <table class="table table-sm table-hover mb-0 pos-cust-table">
+                    <thead class="table-light"><tr><th>Name</th><th>Code</th><th>Mobile</th></tr></thead>
+                    <tbody id="pos-cust-results" role="listbox" aria-label="Customers"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Payment panel (the desktop's pnl_paymentmode): how the bill is paid, and the amounts received and due. *@
+<div class="modal fade" id="pos-payment" tabindex="-1" aria-labelledby="pos-payment-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h2 class="modal-title h5" id="pos-payment-title">Payment Mode <span class="small text-muted fw-normal">(F9 · Alt+1-8 to pick)</span></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            @* Each mode has its amount box (Split Payment has none). Choosing a mode puts the whole bill in its box, read-only;
+               Split Payment opens every box to share the bill out. Received / Balance: cash handed over and the change.
+               Alt+1 … Alt+8 pick the modes in order (the number shows on each). Compact, so it fits a laptop screen. *@
+            <div class="modal-body py-2">
+                <div class="row g-3">
+                    <fieldset class="col-md-7">
+                        <legend class="visually-hidden">Payment mode</legend>
+                        <div class="pos-paymodes">
+                            @{ var payKey = 0; }
+                            @foreach (var (id, label, icon) in new[]
+                            {
+                                ("cash", "Cash", ToolbarIcons.Cash), ("card", "Card", ToolbarIcons.Card), ("upi", "UPI", ToolbarIcons.Phone),
+                                ("bank", "Bank Transfer", ToolbarIcons.Bank), ("cheque", "Cheque", ToolbarIcons.Cheque), ("coupon", "Coupon", ToolbarIcons.Coupon),
+                                ("credit", "Customer Credit", ToolbarIcons.Credit), ("split", "Split Payment", ToolbarIcons.Split)
+                            })
+                            {
+                                payKey++;
+                                <div class="pos-paymode">
+                                    <input type="radio" class="btn-check" name="pos-paymode" id="pos-pay-@id" value="@id" autocomplete="off" checked="@(id == "cash")"
+                                           data-key="@payKey" aria-keyshortcuts="Alt+@payKey" />
+                                    <label class="btn btn-sm btn-outline-primary btn-with-icon" for="pos-pay-@id" title="Alt+@payKey">@Html.Raw(icon)@label<kbd class="pos-paykey">@payKey</kbd></label>
+                                    @if (id != "split")
+                                    {
+                                        <input id="pos-pay-amt-@id" class="form-control form-control-sm text-end pos-pay-amount" data-mode="@id" inputmode="decimal" readonly
+                                               aria-label="@label amount" />
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </fieldset>
+                    <div class="col-md-5 pos-payamounts">
+                        <label for="pos-pay-bill">Bill Amount</label>
+                        <input id="pos-pay-bill" class="form-control form-control-sm text-end fw-semibold" value="0.00" readonly />
+                        <label for="pos-pay-remaining" class="pos-split-only" hidden>Still to split</label>
+                        <input id="pos-pay-remaining" class="form-control form-control-sm text-end pos-split-only" readonly hidden />
+                        <label for="pos-pay-received">Received Amount</label>
+                        <input id="pos-pay-received" class="form-control form-control-sm text-end" inputmode="decimal" readonly
+                               title="Cash: what the customer hands over" />
+                        <label for="pos-pay-balance">Balance Amount</label>
+                        <input id="pos-pay-balance" class="form-control form-control-sm text-end" value="0.00" readonly title="Change to give back" />
+                    </div>
+                </div>
+                <div id="pos-pay-message" class="small mt-2" role="status" aria-live="polite"></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-secondary btn-with-icon" data-bs-dismiss="modal">@Html.Raw(ToolbarIcons.Cancel)Cancel</button>
+                <button type="button" id="pos-pay-save" class="btn btn-success btn-with-icon pos-pay-ok">@Html.Raw(ToolbarIcons.Ok)OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            // ---- Item, by "Item Search By"
+            const mode = document.getElementById("pos-searchtype");
+            const text = document.getElementById("pos-item-text"), list = document.getElementById("pos-item");
+            const itemId = document.getElementById("pos-item-id"), label = document.getElementById("pos-item-label");
+            const status = document.getElementById("pos-item-status"), qty = document.getElementById("pos-qty");
+            const itemsUrl = @Json.Serialize(Url.Action("Items", "Pos")), itemUrl = @Json.Serialize(Url.Action("Item", "Pos"));
+            const barcodeUrl = @Json.Serialize(Url.Action("ItemByBarcode", "Pos")), infoUrl = @Json.Serialize(Url.Action("ItemInfo", "Pos"));
+            const barcode = document.getElementById("pos-barcode"), unit = document.getElementById("pos-unit"), rate = document.getElementById("pos-rate");
+            const mrp = document.getElementById("pos-mrp"), dis = document.getElementById("pos-dis"), total = document.getElementById("pos-total");
+            const billDate = document.getElementById("pos-date"), addButton = document.querySelector(".pos-add");
+            // JSON from the server, or null (not found, or the request failed).
+            const getJson = async url => {
+                try { const r = await fetch(url, { headers: { Accept: "application/json" } }); return r.ok ? await r.json() : null; }
+                catch { return null; }
+            };
+            // List mode is the searchable dropdown (site.js data-searchable): its box replaces the select on screen.
+            const search = list.nextElementSibling, searchBox = search.querySelector("input");
+            searchBox.id ||= "pos-item-search";
+            searchBox.setAttribute("aria-describedby", status.id);
+            searchBox.placeholder = "Type to search items";
+            let loaded = null;   // the List's items, fetched once
+            let loadedNames = new Map();   // item id → its own name (the list may show "Code (Name)")
+
+            const refreshList = () => list.dispatchEvent(new Event("searchable:refresh"));
+
+            // ---- Amounts: Rate = MRP less the discount; Total Amount = Qty × Rate (two decimals; blank until there is a figure).
+            const num = input => { const v = parseFloat(input.value.replace(/,/g, "")); return Number.isFinite(v) ? v : null; };
+            // Two decimals, halves up (1.5 × 99.99 = 149.985 → 149.99): toPrecision removes the binary error first.
+            const round2 = v => Math.round(Number((v * 100).toPrecision(12))) / 100;
+            const money = v => v === null ? "" : round2(v).toFixed(2);
+            const calcTotal = () => {
+                const q = num(qty), r = num(rate);
+                total.value = q === null || r === null ? "" : money(q * r);
+            };
+            // A % / ₹ switch beside a box (item discount, packing): its caption, tip and look follow the choice.
+            const showMode = (button, byValue, tips) => {
+                button.textContent = byValue ? "₹" : "%";
+                button.title = byValue ? tips.value : tips.percent;
+                button.setAttribute("aria-label", button.title);
+                button.classList.toggle("active", byValue);
+            };
+
+            // The discount is a percentage of the MRP (0-100) or, switched with the button beside it, an amount off the
+            // MRP per unit (0 up to the MRP). Each item starts in percent: Add switches back.
+            const disMode = document.getElementById("pos-dis-mode"), disLabel = document.getElementById("pos-dis-label");
+            const disTips = { percent: "Discount in percent; click for an amount", value: "Discount as an amount off the MRP per unit; click for percent" };
+            let disByValue = false;
+            const calcRate = () => {
+                const m = num(mrp), d = Math.max(num(dis) ?? 0, 0);
+                rate.value = m === null ? "" : money(disByValue ? m - Math.min(d, m) : m - m * Math.min(d, 100) / 100);
+                rate.classList.remove("is-invalid");
+                calcTotal();
+            };
+            const setDisMode = byValue => {
+                disByValue = byValue;
+                showMode(disMode, byValue, disTips);
+                disLabel.textContent = byValue ? "Dis Amt" : "Dis%";
+            };
+            disMode.addEventListener("click", () => {
+                setDisMode(!disByValue);
+                calcRate();
+                dis.focus();
+                dis.select();
+            });
+
+            // Item chosen: its units (Unit Master names) with the sales unit selected, and its MRP from Product Master on the
+            // bill date — the Selling Rate, or Rate1 when Price is Wholesale — and its sales tax; Rate and Total follow.
+            // No item: all of these are cleared.
+            const priceList = document.getElementById("pos-price");
+            const infoQuery = id => `${infoUrl}?item=${id}&date=${encodeURIComponent(billDate.value)}&price=${encodeURIComponent(priceList.value)}`;
+            let infoFor = 0, itemTax = null;
+            const loadItemInfo = async id => {
+                infoFor = id;
+                itemTax = null;
+                mrp.classList.remove("is-invalid");
+                unit.replaceChildren(new Option("", ""));
+                mrp.value = ""; dis.value = ""; rate.value = ""; total.value = "";
+                if (!id) return;
+                const data = await getJson(infoQuery(id));
+                if (infoFor !== id || !data) return;   // another item was chosen meanwhile
+                unit.replaceChildren(...data.units.map(u => new Option(u.name, u.id)));
+                if (!data.units.length) unit.append(new Option("", ""));
+                unit.value = String(data.salesUnit || "");
+                mrp.value = money(data.mrp ?? 0);
+                itemTax = data.tax;
+                calcRate();
+            };
+            // Price changed with an item on the line: its MRP is fetched again for that price (unit, Dis% and Qty stay);
+            // rows already in the grid keep their prices.
+            priceList.addEventListener("change", async () => {
+                const id = Number(itemId.value);
+                status.textContent = `${priceList.selectedOptions[0].text} selected`;
+                if (!id) return;
+                const data = await getJson(infoQuery(id));
+                if (Number(itemId.value) !== id || !data) return;
+                mrp.value = money(data.mrp ?? 0);
+                itemTax = data.tax;
+                calcRate();
+            });
+
+            // An item chosen (by name, from the list or by barcode), or none: shown in both Item boxes, units loaded.
+            // A barcode box that no longer belongs to the item is cleared.
+            const choose = (item, viaBarcode = false) => {
+                itemId.value = item ? item.id : "";
+                text.value = item ? item.name : "";
+                text.classList.toggle("is-valid", !!item);
+                if (item) { text.classList.remove("is-invalid"); searchBox.classList.remove("is-invalid"); }
+                if (loaded || !item) { list.value = item ? String(item.id) : ""; refreshList(); }
+                if (!viaBarcode) barcode.value = "";
+                status.textContent = item ? `${item.name} selected` : "";
+                loadItemInfo(item ? item.id : 0);
+            };
+            const loadList = async () => {
+                if (!loaded) {
+                    list.disabled = true;
+                    searchBox.placeholder = "Loading items...";
+                    refreshList();
+                    try {
+                        const r = await fetch(itemsUrl, { headers: { Accept: "application/json" } });
+                        if (!r.ok) throw new Error(r.status);
+                        loaded = await r.json();
+                        // Shown as the setting says ("Code (Name)" by code); the item's own name goes on the bill.
+                        list.append(...loaded.map(p => new Option(p.text || p.name, p.id)));
+                        loadedNames = new Map(loaded.map(p => [String(p.id), p.name]));
+                        searchBox.placeholder = "Type to search items";
+                    } catch {
+                        searchBox.placeholder = "Items could not be loaded";
+                    } finally { list.disabled = false; }
+                }
+                list.value = itemId.value;
+                refreshList();
+            };
+            // Switch between the two: the item already chosen stays chosen.
+            const apply = async () => {
+                const isList = mode.value === "List";
+                text.hidden = isList;
+                search.hidden = !isList;
+                label.htmlFor = isList ? searchBox.id : text.id;
+                if (isList) await loadList();
+            };
+            mode.addEventListener("change", apply);
+            // Picked from the list (click or Enter): selected, and the cursor goes on to Qty, as in Text.
+            list.addEventListener("change", () => {
+                const o = list.selectedOptions[0];
+                const item = o && o.value ? { id: Number(o.value), name: loadedNames.get(o.value) ?? o.text } : null;
+                choose(item);
+                if (item) qty.focus();
+            });
+
+            // Text: Enter or Tab looks the name (or code) up; a match is selected and the cursor goes on to Qty, else the
+            // box clears. An item already selected: straight to Qty. An empty box: Enter clears, Tab moves on as usual
+            // (to Barcode).
+            text.addEventListener("input", () => { if (itemId.value) { itemId.value = ""; text.classList.remove("is-valid"); loadItemInfo(0); } });
+            text.addEventListener("keydown", async e => {
+                const tab = e.key === "Tab" && !e.shiftKey;
+                if (e.key !== "Enter" && !tab) return;
+                const name = text.value.trim();
+                if (tab && !name) return;
+                e.preventDefault();
+                // Nothing typed (e.g. right after an Add): Enter goes on to the customer.
+                if (!name) { choose(null); custName.focus(); custName.select(); return; }
+                if (itemId.value) { qty.focus(); return; }
+                const item = await getJson(`${itemUrl}?name=${encodeURIComponent(name)}`);
+                choose(item);
+                if (item) qty.focus();
+                else { status.textContent = `No item named ${name}`; text.focus(); }
+            });
+
+            // List: Enter with nothing typed and no item chosen (e.g. right after an Add) goes on to the customer — before
+            // the list's own Enter (site.js) would pick its first entry.
+            searchBox.addEventListener("keydown", e => {
+                if (e.key !== "Enter" || searchBox.value.trim() || itemId.value) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                searchBox.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));   // shut the list
+                custName.focus();
+                custName.select();
+            }, { capture: true });
+
+            // List: Tab picks the highlighted item of the open list (as Enter does: on to Qty); with an item already
+            // chosen and the list shut, Tab goes to Qty.
+            searchBox.addEventListener("keydown", e => {
+                if (e.key !== "Tab" || e.shiftKey) return;
+                const open = search.querySelector(".searchable-select-list")?.classList.contains("show");
+                const highlighted = search.querySelector(".searchable-select-list .dropdown-item.active");
+                if (open && highlighted) {
+                    e.preventDefault();
+                    searchBox.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+                } else if (itemId.value) {
+                    e.preventDefault();
+                    qty.focus();
+                }
+            });
+
+            // Barcode (typed or scanned): Enter selects the item with that barcode and goes on to Qty; else the box clears.
+            barcode.addEventListener("keydown", async e => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                const code = barcode.value.trim();
+                if (!code) return;
+                const item = await getJson(`${barcodeUrl}?code=${encodeURIComponent(code)}`);
+                if (item) { barcode.value = code; choose(item, true); qty.focus(); }
+                else { barcode.value = ""; status.textContent = `No item with barcode ${code}`; barcode.focus(); }
+            });
+
+            // Enter moves along the line: Qty → Dis% → Add (each box's figure selected, ready to type over).
+            // Dis% + Enter takes the discount off the MRP into Rate (read-only) and goes straight to Add. The Total Amount
+            // follows every change.
+            // A box can hold the cursor back: its check returns false (after marking the box) to stay where it is.
+            const next = (from, to, before, check) => from.addEventListener("keydown", e => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                before?.();
+                if (check && !check()) return;
+                to.focus();
+                to.select?.();
+            });
+            // Qty must be above 0 before the cursor moves on.
+            const qtyOk = () => {
+                const q = num(qty);
+                if (q !== null && q > 0) return true;
+                problem(qty, "Enter a quantity above 0");
+                return false;
+            };
+            next(qty, dis, calcTotal, qtyOk);
+            next(dis, addButton, calcRate);
+            dis.addEventListener("input", calcRate);
+            qty.addEventListener("input", calcTotal);
+
+            // ---- Add: the item line goes into the grid as a new row, then the line is cleared for the next item.
+            // Needs an item, a Qty above 0 and a Total Amount above 0; otherwise the cursor goes to what is missing.
+            // Gross = Qty × MRP, Discount = Gross − Amount, Amount = Qty × Rate (the Total Amount).
+            const lines = document.getElementById("pos-lines");
+            const itemBox = () => mode.value === "List" ? searchBox : text;
+            const problem = (input, message) => {
+                input.classList.add("is-invalid");
+                status.textContent = message;
+                input.focus();
+                input.select?.();
+            };
+            [qty, dis].forEach(i => i.addEventListener("input", () => i.classList.remove("is-invalid")));
+
+            // ---- Bill totals from the grid's rows: Sub Total = Σ Gross, Discount = Σ Discount, GST = Σ the rows' GST;
+            // Packing = an amount (the default) or a percentage of (Sub Total − Discount) (no GST on it);
+            // Over All Discount = an amount (the default) or a percentage of the whole bill, after packing and GST
+            // (never more than the bill);
+            // Bill Amount = Sub Total − Discount + Packing + GST − Over All Discount, rounded to the rupee (halves up);
+            // Round Off = the adjustment (+ or −). The rounded bill is also shown in the payment panel.
+            const subTotal = document.getElementById("pos-subtotal"), discountTotal = document.getElementById("pos-discount");
+            const packing = document.getElementById("pos-packing"), gstTotal = document.getElementById("pos-gst");
+            const packingMode = document.getElementById("pos-packing-mode"), packingLabel = document.getElementById("pos-packing-label");
+            const billAmount = document.getElementById("pos-billamount"), payBill = document.getElementById("pos-pay-bill");
+            const roundOffOut = document.getElementById("pos-roundoff");
+            const overallDisc = document.getElementById("pos-overalldisc"), overallLabel = document.getElementById("pos-overalldisc-label");
+            const overallMode = document.getElementById("pos-overalldisc-mode");
+            const overallTips = { value: "Over all discount as an amount; click for percent of the bill", percent: "Over all discount in percent of the bill; click for an amount" };
+            let overallByValue = true;
+            const packingTips = { percent: "Packing in percent of the bill after discount; click for an amount", value: "Packing as an amount; click for percent" };
+            let packingByValue = true;
+            const calcBill = () => {
+                const rows = [...lines.querySelectorAll("tr[data-line]")].map(tr => JSON.parse(tr.dataset.line));
+                const sum = key => round2(rows.reduce((a, r) => a + (r[key] || 0), 0));
+                const sub = sum("gross"), disc = sum("discount"), gst = sum("gst");
+                const p = Math.max(num(packing) ?? 0, 0);
+                const pack = packingByValue ? round2(p) : round2((sub - disc) * Math.min(p, 100) / 100);
+                subTotal.value = rows.length ? money(sub) : "";
+                discountTotal.value = rows.length ? money(disc) : "";
+                gstTotal.value = rows.length ? money(gst) : "";
+                packingLabel.textContent = !packingByValue && pack > 0 ? `Packing (${money(pack)})` : "Packing";
+                packing.dataset.amount = pack;   // the packing amount itself, for saving later
+                const beforeOverall = round2(sub - disc + pack + gst);
+                const o = Math.max(num(overallDisc) ?? 0, 0);
+                const overall = Math.min(overallByValue ? round2(o) : round2(beforeOverall * Math.min(o, 100) / 100), Math.max(beforeOverall, 0));
+                overallLabel.textContent = !overallByValue && overall > 0 ? `Over All Discount (${money(overall)})` : "Over All Discount";
+                overallDisc.dataset.amount = overall;   // the discount actually taken off, for saving later
+                const exact = round2(beforeOverall - overall);
+                const rounded = Math.round(Number(exact.toPrecision(12)));
+                const roundOff = round2(rounded - exact);
+                roundOffOut.value = (roundOff > 0 ? "+" : "") + money(roundOff);
+                roundOffOut.dataset.amount = roundOff;   // for saving later
+                // A payment accepted for another amount no longer fits: it is dropped, to be chosen again.
+                if (billAmount.value !== money(rounded)) {
+                    const payModalEl = document.getElementById("pos-payment"), payBtn = document.getElementById("pos-paymode-btn");
+                    if (payModalEl.dataset.payment) {
+                        delete payModalEl.dataset.payment;
+                        payBtn.querySelector("span").textContent = "Choose...";
+                        payBtn.title = "";
+                        payBtn.classList.remove("active");
+                    }
+                }
+                billAmount.value = money(rounded);
+                payBill.value = billAmount.value;
+            };
+            packing.addEventListener("input", calcBill);
+            overallDisc.addEventListener("input", calcBill);
+
+            // ---- Keys for the bill's foot: Ctrl+↓ from anywhere on the screen goes to Over All Discount; Enter or Tab
+            // there goes to Packing; Enter or Tab in Packing goes to Save (Shift+Tab steps back).
+            const toBox = el => { el.focus(); el.select?.(); };
+            document.addEventListener("keydown", e => {
+                if (e.key !== "ArrowDown" || !e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+                if (document.querySelector(".modal.show")) return;   // not while a window (search, payment) is open
+                e.preventDefault();
+                toBox(overallDisc);
+            });
+            overallDisc.addEventListener("keydown", e => {
+                if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) { e.preventDefault(); toBox(packing); }
+            });
+            packing.addEventListener("keydown", e => {
+                if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) { e.preventDefault(); document.getElementById("pos-save").focus(); }
+                else if (e.key === "Tab" && e.shiftKey) { e.preventDefault(); toBox(overallDisc); }
+            });
+            overallMode.addEventListener("click", () => {
+                overallByValue = !overallByValue;
+                showMode(overallMode, overallByValue, overallTips);
+                calcBill();
+                overallDisc.focus();
+                overallDisc.select();
+            });
+            packingMode.addEventListener("click", () => {
+                packingByValue = !packingByValue;
+                showMode(packingMode, packingByValue, packingTips);
+                calcBill();
+                packing.focus();
+                packing.select();
+            });
+
+            // A grid row's figures from its quantity, price and tax: Gross = Qty × MRP, Amount = Qty × Rate,
+            // Discount = Gross − Amount; GST on the amount, added on top (as the sales invoice) — a local sale, so
+            // CGST + SGST and any cess, each rounded.
+            const round3 = v => Math.round(Number((v * 1000).toPrecision(12))) / 1000;   // quantities added up (0.1 + 0.2)
+            const figures = row => {
+                const amount = round2(row.qty * row.rate), gross = round2(row.qty * row.mrp), p = row.taxPer;
+                const cgst = round2(amount * p.cgst / 100), sgst = round2(amount * p.sgst / 100), cess = round2(amount * p.cess / 100);
+                return { ...row, gross, amount, discount: Math.max(round2(gross - amount), 0), cgst, sgst, cess, gst: round2(cgst + sgst + cess) };
+            };
+            // The row's cells (SNo is its place in the grid); its figures are kept on it for totals and saving later.
+            const drawRow = (tr, row) => {
+                tr.dataset.line = JSON.stringify(row);
+                const cells = [
+                    [[...lines.children].indexOf(tr) + 1, ""], [row.name, ""], [row.unitName, ""], [String(row.qty), "text-end"],
+                    [money(row.mrp), "text-end"], [money(row.disPer), "text-end"], [money(row.rate), "text-end"], [money(row.gross), "text-end"],
+                    [money(row.discount), "text-end"], [row.taxName, ""], [money(row.amount), "text-end fw-semibold"]
+                ];
+                tr.replaceChildren(...cells.map(([value, css]) => {
+                    const td = document.createElement("td");
+                    td.textContent = value;
+                    if (css) td.className = css;
+                    return td;
+                }));
+                tr.cells[1].title = row.name;   // the whole name, when it is cut short
+                // Editable in the grid: Quantity, Dis% and the Discount amount; and a button to take the row out.
+                tr.cells[3].replaceChildren(cellEditor(tr, row, "Quantity", String(row.qty), v =>
+                    v > 0 ? figures({ ...row, qty: round3(v) }) : "Quantity must be above 0"));
+                tr.cells[5].replaceChildren(cellEditor(tr, row, "Dis%", money(row.disPer), v =>
+                    v < 0 || v >= 100 || row.mrp <= 0 ? "Dis% must be from 0 to below 100"
+                        : figures({ ...row, dis: v, disByValue: false, disPer: round2(v), rate: round2(row.mrp - row.mrp * v / 100) })));
+                tr.cells[8].replaceChildren(cellEditor(tr, row, "Discount", money(row.discount), v => {
+                    // The row's whole discount: spread over its quantity, off the MRP of each unit.
+                    if (v < 0 || v >= row.gross) return "Discount must be from 0 to below the Gross";
+                    const rate = round2(row.mrp - v / row.qty);
+                    return figures({ ...row, dis: round2(v / row.qty), disByValue: true, disPer: row.mrp > 0 ? round2((row.mrp - rate) / row.mrp * 100) : 0, rate });
+                }));
+                const remove = document.createElement("td");
+                remove.className = "text-center pos-col-remove";
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "btn btn-link btn-sm text-danger p-0 pos-remove";
+                btn.title = `Remove ${row.name} (Ctrl+Delete)`;
+                btn.setAttribute("aria-label", `Remove ${row.name}`);
+                btn.innerHTML = @Json.Serialize(ToolbarIcons.Delete);
+                btn.addEventListener("click", () => removeRow(tr));
+                btn.addEventListener("keydown", e => { if (e.key === "Delete") { e.preventDefault(); removeRow(tr, 3); } });
+                remove.append(btn);
+                tr.append(remove);
+            };
+
+            // ---- Moving about the grid from the keyboard: a row's editable box (Quantity 3, Dis% 5, Discount 8) by its
+            // place; ↓ / ↑ in a box go to the same box a row down / up (↑ from the first row back to Customer).
+            const gridRows = () => [...lines.querySelectorAll("tr[data-line]")];
+            const focusCell = (index, col = 3) => {
+                const rows = gridRows();
+                if (!rows.length) return false;
+                const box = rows[Math.min(Math.max(index, 0), rows.length - 1)].cells[col]?.querySelector("input");
+                if (!box) return false;
+                box.focus();
+                return true;
+            };
+
+            // A row taken out of the bill: the SNo of the rows below move up, the totals follow. From the keyboard
+            // (a column given) the cursor stays in the grid on the row now in its place; otherwise it goes to Item.
+            const removeRow = (tr, col = null) => {
+                const name = JSON.parse(tr.dataset.line).name, index = gridRows().indexOf(tr);
+                tr.remove();
+                gridRows().forEach((r, i) => r.cells[0].textContent = i + 1);
+                if (!lines.querySelector("tr[data-line]"))
+                    lines.innerHTML = '<tr class="pos-empty"><td colspan="12" class="text-center text-muted py-3">No items added yet. Pick an item above and press Add.</td></tr>';
+                calcBill();
+                status.textContent = `${name} removed`;
+                if (col === null || !focusCell(index, col)) itemBox().focus();
+            };
+
+            // A figure in a grid row as a small box: a new value (Enter, Tab or clicking away) goes to update(value), which
+            // gives the row's new figures, or a message when the value is not allowed (the old one then comes back). The
+            // row and the bill are recalculated; Enter goes back to Item. Esc puts the old value back.
+            const cellEditor = (tr, row, label, shown, update) => {
+                const box = document.createElement("input");
+                box.className = "form-control form-control-sm text-end pos-cell-edit";
+                box.inputMode = "decimal";
+                box.value = shown;
+                box.setAttribute("aria-label", `${label} of ${row.name}`);
+                let done = false;
+                const commit = () => {
+                    if (done) return;
+                    const v = parseFloat(box.value.replace(/,/g, ""));
+                    if (box.value.trim() === shown) return;
+                    const result = Number.isFinite(v) ? update(v) : `${label}: enter a number`;
+                    if (typeof result === "string") {
+                        box.value = shown;
+                        status.textContent = `${result}: ${row.name} unchanged`;
+                        return;
+                    }
+                    if (result.amount <= 0) {
+                        box.value = shown;
+                        status.textContent = `${row.name}: that leaves nothing to bill, unchanged`;
+                        return;
+                    }
+                    done = true;
+                    drawRow(tr, result);
+                    calcBill();
+                    status.textContent = `${row.name}: ${label} now ${box.value}`;
+                };
+                box.addEventListener("focus", () => box.select());
+                box.addEventListener("keydown", e => {
+                    if (e.key === "Enter") { e.preventDefault(); commit(); itemBox().focus(); }
+                    else if (e.key === "Escape") { e.preventDefault(); box.value = shown; itemBox().focus(); }
+                    else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.ctrlKey) {
+                        // Keep what was typed, then move to the same box a row down / up.
+                        e.preventDefault();
+                        const col = box.closest("td").cellIndex, index = gridRows().indexOf(tr);
+                        commit();
+                        if (e.key === "ArrowUp" && index === 0) custName.focus();
+                        else focusCell(index + (e.key === "ArrowDown" ? 1 : -1), col);
+                    }
+                    else if (e.key === "Delete" && e.ctrlKey) {
+                        // Ctrl+Delete: the row comes out of the bill; the cursor stays in this column.
+                        e.preventDefault();
+                        done = true;
+                        removeRow(tr, box.closest("td").cellIndex);
+                    }
+                });
+                box.addEventListener("change", commit);
+                return box;
+            };
+            addButton.addEventListener("click", () => {
+                const q = num(qty), r = num(rate), m = num(mrp) ?? 0;
+                if (!itemId.value) return problem(itemBox(), "Choose an item first");
+                if (q === null || q <= 0) return problem(qty, "Enter a quantity above 0");
+                // MRP and Rate are read-only (Product Master; MRP less the discount). An item without a rate on file
+                // cannot be sold here until its rate is set in Product Master: the line is refused, back to Item.
+                const noRate = () => {
+                    mrp.classList.add("is-invalid");
+                    return problem(itemBox(), "No rate for this item in Product Master: set its rate there first");
+                };
+                if (r === null || r < 0 || m <= 0) return noRate();
+                // Nothing to bill (a zero MRP or Rate): the line stays, and the cursor goes to Rate to put a figure in.
+                if (round2(q * r) <= 0) return problem(dis, "Total Amount is zero: lower the discount");
+                const t = itemTax;
+                const line = {
+                    item: Number(itemId.value), name: text.value, unit: Number(unit.value) || 0, unitName: unit.selectedOptions[0]?.text ?? "",
+                    // The discount as entered (percent or amount), and as a percentage of the MRP for the grid's Dis% column.
+                    mrp: m, dis: num(dis) ?? 0, disByValue, disPer: m > 0 ? Math.max(round2((m - r) / m * 100), 0) : 0, rate: r,
+                    tax: t?.id ?? 0, taxName: t?.name ?? "", taxPer: { cgst: t?.cgst ?? 0, sgst: t?.sgst ?? 0, cess: t?.cess ?? 0 }
+                };
+
+                // The same item at the same price (unit, MRP and Rate — so the same discount, however it was entered) and
+                // tax as a row already in the grid: that row's quantity goes up. Anything different is a row of its own.
+                const same = [...lines.querySelectorAll("tr[data-line]")].find(tr => {
+                    const o = JSON.parse(tr.dataset.line);
+                    return o.item === line.item && o.unit === line.unit && o.mrp === line.mrp && o.rate === line.rate && o.tax === line.tax;
+                });
+                let tr, row;
+                if (same) {
+                    tr = same;
+                    row = figures({ ...JSON.parse(same.dataset.line), qty: round3(JSON.parse(same.dataset.line).qty + q) });
+                } else {
+                    lines.querySelector(".pos-empty")?.remove();
+                    tr = document.createElement("tr");
+                    row = figures({ ...line, qty: q });
+                    lines.append(tr);
+                }
+                drawRow(tr, row);
+                tr.scrollIntoView({ block: "nearest" });
+                if (same) { tr.classList.remove("pos-bumped"); void tr.offsetWidth; tr.classList.add("pos-bumped"); }
+                calcBill();
+
+                choose(null);   // clears item, barcode, units, MRP, Dis%, Rate and Total
+                qty.value = "";
+                setDisMode(false);   // the next item's discount starts in percent again
+                status.textContent = same ? `${row.name}: quantity now ${row.qty}` : `${row.name} added, ${row.qty} at ${money(row.rate)}`;
+                itemBox().focus();
+            });
+            // ---- Customer: chosen with Search (a window listing every account) or made with New (Account Master in its own
+            // window, which hands the saved account back). Required when the Order Type is Credit: Save waits for it.
+            const orderType = document.getElementById("pos-ordertype"), required = document.getElementById("pos-customer-required");
+            const custBox = document.getElementById("pos-searchcustomer"), custId = document.getElementById("pos-customer-id");
+            const custName = document.getElementById("pos-customer"), custNew = document.getElementById("pos-cust-new");
+            const custModalEl = document.getElementById("pos-customer-search"), find = document.getElementById("pos-cust-find");
+            const results = document.getElementById("pos-cust-results"), count = document.getElementById("pos-cust-count");
+            const customersUrl = @Json.Serialize(Url.Action("Customers", "Pos"));
+            const accountsByCode = @Json.Serialize(Model.SearchModes.Account);   // Account Master searches by code
+            let customers = null, shown = [], activeRow = -1;
+            const isCredit = () => orderType.value === "Credit";
+
+            const chooseCustomer = c => {
+                custId.value = c.id;
+                // As Account Master's Search by says: "Code (Name)" by code, "Name (Code)" by name.
+                custBox.value = !c.code ? c.name : accountsByCode ? `${c.code} (${c.name})` : `${c.name} (${c.code})`;
+                custName.value = c.name;
+                custBox.classList.remove("is-invalid");
+                status.textContent = `Customer ${c.name}`;
+            };
+            const showRows = () => {
+                const words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+                const all = (customers || []).filter(c => words.every(w => `${c.name} ${c.code} ${c.mobile}`.toLowerCase().includes(w)));
+                shown = all.slice(0, 100);   // the first 100 matches; typing more narrows them
+                results.replaceChildren(...shown.map((c, i) => {
+                    const tr = document.createElement("tr");
+                    tr.id = `pos-cust-row-${i}`;
+                    tr.setAttribute("role", "option");
+                    for (const v of [c.name, c.code, c.mobile]) { const td = document.createElement("td"); td.textContent = v; tr.append(td); }
+                    tr.addEventListener("click", () => pick(i));
+                    return tr;
+                }));
+                count.textContent = customers === null ? "Loading customers..." : all.length > shown.length ? `${all.length} found, first ${shown.length} shown: type more to narrow` : `${all.length} found`;
+                setActiveRow(shown.length ? 0 : -1);
+            };
+            const setActiveRow = i => {
+                activeRow = i;
+                [...results.children].forEach((tr, n) => { tr.classList.toggle("table-active", n === i); tr.setAttribute("aria-selected", String(n === i)); });
+                if (i >= 0) { find.setAttribute("aria-activedescendant", `pos-cust-row-${i}`); results.children[i].scrollIntoView({ block: "nearest" }); }
+                else find.removeAttribute("aria-activedescendant");
+            };
+            let picked = false;   // the search window closed with a customer chosen (the cursor then goes to Save)
+            const pick = i => {
+                if (!shown[i]) return;
+                chooseCustomer(shown[i]);
+                picked = true;
+                bootstrap.Modal.getOrCreateInstance(custModalEl).hide();
+            };
+            const openSearch = async () => {
+                find.value = "";
+                bootstrap.Modal.getOrCreateInstance(custModalEl).show();
+                if (customers === null) {
+                    showRows();
+                    customers = (await getJson(customersUrl)) ?? [];
+                    if (!customers.length) count.textContent = "Customers could not be loaded";
+                }
+                showRows();
+            };
+            custModalEl.addEventListener("shown.bs.modal", () => find.focus());
+            custModalEl.addEventListener("hidden.bs.modal", () => {
+                (picked ? saveButton : itemBox()).focus();
+                picked = false;
+            });
+            find.addEventListener("input", showRows);
+            find.addEventListener("keydown", e => {
+                if (e.key === "ArrowDown" && shown.length) { e.preventDefault(); setActiveRow((activeRow + 1) % shown.length); }
+                else if (e.key === "ArrowUp" && shown.length) { e.preventDefault(); setActiveRow((activeRow - 1 + shown.length) % shown.length); }
+                else if (e.key === "Enter") { e.preventDefault(); pick(activeRow); }
+            });
+            document.getElementById("pos-cust-search").addEventListener("click", openSearch);
+            custBox.addEventListener("click", openSearch);
+            custBox.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSearch(); } });
+
+            // New: Account Master's new-account form in a window; the saved account comes back and is chosen.
+            let awaitingNew = false;
+            custNew?.addEventListener("click", () => {
+                awaitingNew = true;
+                const win = window.open(custNew.dataset.url, "manisheeMaster", "width=1200,height=860,scrollbars=yes,resizable=yes");
+                if (win) win.focus();
+            });
+            window.addEventListener("message", e => {
+                if (e.origin !== window.location.origin || !e.data || e.data.type !== "manishee-master-saved" || !awaitingNew) return;
+                awaitingNew = false;
+                const c = { id: Number(e.data.id), name: e.data.name, code: e.data.code || "", mobile: "" };
+                if (customers && !customers.some(x => x.id === c.id)) customers.push(c);
+                chooseCustomer(c);
+                window.focus();
+                saveButton.focus();
+            });
+
+            // ---- Keys from the item line to the bill's end: ↓ in Item (typed name) goes to Customer; Enter there goes
+            // to Save when a name is typed, else to Search (Enter on it opens the search; a customer chosen → Save).
+            const saveButton = document.getElementById("pos-save"), searchButton = document.getElementById("pos-cust-search");
+            text.addEventListener("keydown", e => {
+                if (e.key !== "ArrowDown" || e.ctrlKey) return;   // Ctrl+↓ is for the bill's foot
+                e.preventDefault();
+                custName.focus();
+                custName.select();
+            });
+            custName.addEventListener("keydown", e => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                (custName.value.trim() ? saveButton : searchButton).focus();
+            });
+            // ↓ from the customer line (Customer, Search Customer, Search) goes into the grid: the first row's Quantity.
+            [custName, custBox, searchButton].forEach(el => el.addEventListener("keydown", e => {
+                if (e.key !== "ArrowDown" || e.ctrlKey) return;   // Ctrl+↓ is for the bill's foot
+                e.preventDefault();
+                if (!focusCell(0, 3)) status.textContent = "No items in the bill yet";
+            }));
+
+            // Credit: the customer is required (marked with *); POS: optional.
+            orderType.addEventListener("change", () => {
+                required.hidden = !isCredit();
+                if (!isCredit()) custBox.classList.remove("is-invalid");
+            });
+
+            // ---- Save: the bill needs an item; a credit sale needs its customer first (the search opens); then the payment panel.
+            document.getElementById("pos-save").addEventListener("click", () => {
+                if (!lines.querySelector("tr[data-line]")) return problem(itemBox(), "Add an item to the bill first");
+                if (isCredit() && !custId.value) {
+                    custBox.classList.add("is-invalid");
+                    status.textContent = "Choose the customer for a credit sale";
+                    openSearch();
+                    return;
+                }
+                bootstrap.Modal.getOrCreateInstance(document.getElementById("pos-payment")).show();
+            });
+
+            // ---- Payment panel. Each mode has an amount box (Split Payment has none):
+            //  - one mode chosen: its box holds the whole bill, read-only; the other boxes are empty;
+            //  - Split Payment: every box opens, empty, to share the bill out; "Still to split" must come to 0.00.
+            // Received Amount / Balance Amount: Cash — typed in: what the customer hands over (starts empty), Balance the
+            // change; other modes — that mode's total; Customer Credit — nothing received; Split — the total of the boxes
+            // except Customer Credit (0 until amounts are typed), Balance the split's total less the bill.
+            // Customer Credit (alone or in a split) needs the bill's customer. The panel starts on Customer Credit for a
+            // credit sale and on Cash otherwise.
+            const payModal = document.getElementById("pos-payment");
+            const payBoxes = [...payModal.querySelectorAll(".pos-pay-amount")];
+            const payRadios = [...payModal.querySelectorAll('input[name="pos-paymode"]')];
+            const payReceived = document.getElementById("pos-pay-received"), payBalance = document.getElementById("pos-pay-balance");
+            const payRemaining = document.getElementById("pos-pay-remaining"), splitOnly = [...payModal.querySelectorAll(".pos-split-only")];
+            const payMessage = document.getElementById("pos-pay-message"), paySave = document.getElementById("pos-pay-save");
+            const payNames = Object.fromEntries(payRadios.map(r => [r.value, payModal.querySelector(`label[for="${r.id}"]`).textContent.trim()]));
+            const payMode = () => payRadios.find(r => r.checked)?.value ?? "cash";
+            const payButton = document.getElementById("pos-paymode-btn"), payButtonText = payButton.querySelector("span");
+            const boxOf = mode => payBoxes.find(b => b.dataset.mode === mode);
+            const billNow = () => num(billAmount) ?? 0;
+            const say = (text, ok = false) => { payMessage.textContent = text; payMessage.className = `small mt-3 ${ok ? "text-success fw-semibold" : text ? "text-danger" : ""}`; };
+            let defaultedFor = null;   // the Order Type the starting mode was chosen for
+
+            const calcPay = () => {
+                const bill = billNow(), mode = payMode();
+                const amount = b => Math.max(num(b) ?? 0, 0);
+                let received, balance = 0;
+                if (mode === "split") {
+                    const total = round2(payBoxes.reduce((a, b) => a + amount(b), 0));
+                    payRemaining.value = money(bill - total);
+                    received = round2(payBoxes.filter(b => b.dataset.mode !== "credit").reduce((a, b) => a + amount(b), 0));
+                    payReceived.value = money(received);
+                    balance = round2(total - bill);
+                } else if (mode === "cash") {
+                    received = num(payReceived);
+                    // Nothing typed yet: no balance to show.
+                    if (received === null) { payBalance.value = ""; payBalance.classList.remove("text-danger"); return; }
+                    balance = round2(received - bill);
+                } else {
+                    payReceived.value = money(mode === "credit" ? 0 : amount(boxOf(mode)));
+                }
+                payBalance.value = money(balance);
+                payBalance.classList.toggle("text-danger", balance < 0);
+            };
+            const applyPayMode = () => {
+                const bill = billNow(), mode = payMode(), split = mode === "split";
+                payBoxes.forEach(b => { b.readOnly = !split; b.value = split ? "" : b.dataset.mode === mode ? money(bill) : ""; b.classList.remove("is-invalid"); });
+                splitOnly.forEach(el => el.hidden = !split);
+                payReceived.readOnly = mode !== "cash";
+                payReceived.classList.remove("is-invalid");
+                // Each new choice starts Received from nothing: cash is typed in, the others follow their boxes.
+                payReceived.value = "";
+                payReceived.placeholder = mode === "cash" ? "Cash received" : "";
+                say("");
+                calcPay();
+            };
+            const focusForMode = () => {
+                const mode = payMode();
+                if (mode === "split") boxOf("cash").focus();
+                else if (mode === "cash") { payReceived.focus(); payReceived.select(); }
+                else paySave.focus();
+            };
+            payRadios.forEach(r => r.addEventListener("change", () => { applyPayMode(); focusForMode(); }));
+            payBoxes.forEach((b, i) => {
+                b.addEventListener("input", () => { b.classList.remove("is-invalid"); say(""); calcPay(); });
+                b.addEventListener("focus", () => b.select());
+                // Split: Enter goes down the boxes, then to OK.
+                b.addEventListener("keydown", e => {
+                    if (e.key !== "Enter" || b.readOnly) return;
+                    e.preventDefault();
+                    (payBoxes[i + 1] ?? paySave).focus();
+                });
+            });
+            payReceived.addEventListener("input", () => { payReceived.classList.remove("is-invalid"); say(""); calcPay(); });
+            payReceived.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); paySave.focus(); } });
+
+            // Opening: the starting mode for the Order Type (unless one was chosen for it already); amounts from the bill.
+            payModal.addEventListener("show.bs.modal", () => {
+                if (defaultedFor !== orderType.value) {
+                    defaultedFor = orderType.value;
+                    const start = isCredit() ? "credit" : "cash";
+                    payRadios.forEach(r => r.checked = r.value === start);
+                }
+                if (payMode() === "split") { say(""); calcPay(); } else applyPayMode();
+            });
+            payModal.addEventListener("shown.bs.modal", focusForMode);
+
+            // Keys: F9 opens the payment panel from anywhere on the screen (not over another window); in the panel,
+            // Alt+1 … Alt+8 pick Cash, Card, UPI, Bank Transfer, Cheque, Coupon, Customer Credit, Split Payment.
+            document.addEventListener("keydown", e => {
+                if (e.key === "F9" && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+                    if (document.querySelector(".modal.show")) return;
+                    e.preventDefault();
+                    bootstrap.Modal.getOrCreateInstance(payModal).show();
+                    return;
+                }
+                if (!e.altKey || e.ctrlKey || !payModal.classList.contains("show")) return;
+                const n = /^Digit([1-8])$/.exec(e.code)?.[1] ?? (/^[1-8]$/.test(e.key) ? e.key : null);
+                const radio = n && payRadios.find(r => r.dataset.key === n);
+                if (!radio) return;
+                e.preventDefault();
+                radio.checked = true;
+                radio.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+
+            paySave.addEventListener("click", () => {
+                const bill = billNow(), mode = payMode();
+                const amounts = Object.fromEntries(payBoxes.map(b => [b.dataset.mode, round2(Math.max(num(b) ?? 0, 0))]));
+                if (bill <= 0) return say("There is nothing to bill");
+                if (mode === "split") {
+                    const remaining = round2(bill - Object.values(amounts).reduce((a, v) => a + v, 0));
+                    if (remaining !== 0) {
+                        const empty = payBoxes.find(b => !b.value.trim()) ?? boxOf("cash");
+                        empty.classList.add("is-invalid");
+                        empty.focus();
+                        return say(remaining > 0 ? `Still to split: ${money(remaining)}` : `The split is ${money(-remaining)} more than the bill`);
+                    }
+                } else if (mode === "cash" && (num(payReceived) ?? 0) < bill) {
+                    payReceived.classList.add("is-invalid");
+                    payReceived.focus();
+                    return say(num(payReceived) === null ? "Enter the cash received"
+                        : `Received is less than the bill by ${money(bill - (num(payReceived) ?? 0))}`);
+                }
+                if ((mode === "credit" || amounts.credit > 0) && !custId.value) {
+                    say("Customer Credit needs the customer: choose one, then OK again");
+                    bootstrap.Modal.getOrCreateInstance(payModal).hide();
+                    custBox.classList.add("is-invalid");
+                    openSearch();
+                    return;
+                }
+                // Kept for saving the bill: the mode, each mode's share, what was received and the change.
+                const paid = Object.fromEntries(Object.entries(amounts).filter(([, v]) => v > 0));
+                const payment = { mode, amounts: paid, received: num(payReceived) ?? 0, balance: num(payBalance) ?? 0 };
+                payModal.dataset.payment = JSON.stringify(payment);
+                const parts = Object.entries(paid).map(([m, v]) => `${payNames[m]} ${money(v)}`).join(", ");
+                // OK: the payment is accepted and the panel closes; the main screen's status line says how it is paid.
+                say("");
+                bootstrap.Modal.getOrCreateInstance(payModal).hide();
+                const detail = `${parts}${payment.balance > 0 ? `; change to give ${money(payment.balance)}` : ""}`;
+                status.textContent = `Payment: ${detail}`;
+                payButtonText.textContent = mode === "split" ? `Split (${Object.keys(paid).length})` : payNames[mode];
+                payButton.title = detail;
+                payButton.classList.add("active");
+            });
+            apply();
+        })();
+
+        (() => {
+            // The header clock: this computer's time, set on each second's turn.
+            const clock = document.getElementById("pos-time");
+            const two = n => String(n).padStart(2, "0");
+            const tick = () => {
+                const t = new Date();
+                clock.value = `${two(t.getHours())}:${two(t.getMinutes())}:${two(t.getSeconds())}`;
+                setTimeout(tick, 1000 - t.getMilliseconds());
+            };
+            tick();
+        })();
+
+        (() => {
+            // Full screen on and off; the button's caption follows (Esc or F11 also leave it).
+            const button = document.getElementById("pos-fullscreen");
+            if (!document.fullscreenEnabled) { button.remove(); return; }
+            const icons = { on: @Json.Serialize(ToolbarIcons.Shrink), off: @Json.Serialize(ToolbarIcons.Expand) };
+            const sync = () => {
+                const on = !!document.fullscreenElement;
+                button.innerHTML = (on ? icons.on : icons.off) + `<span>${on ? "Exit full screen" : "Full screen"}</span>`;
+            };
+            button.addEventListener("click", () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+            document.addEventListener("fullscreenchange", sync);
+        })();
+    </script>
+}

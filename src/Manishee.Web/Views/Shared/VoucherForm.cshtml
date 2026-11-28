@@ -1,0 +1,907 @@
+@model Manishee.Web.Controllers.VoucherFormViewModel
+@using System.Globalization
+@using System.Text.Json
+@using Manishee.Domain.Vouchers
+@using Manishee.Domain.TreeMasters
+@{
+    var input = Model.Input;
+    var s = Model.Settings;
+    var f = Model.Form;
+    var type = Model.Type;
+    // The line grid needs the full window width (like the desktop's grid) so every column fits.
+    ViewData["WideLayout"] = true;
+    string D(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "";
+    string N(double v) => v == 0 ? "" : v.ToString("0.######", CultureInfo.InvariantCulture);
+    var confirmError = ViewData.ModelState.TryGetValue("Input.ConfirmNegativeStock", out var ce) && ce.Errors.Count > 0 ? ce.Errors[0].ErrorMessage : null;
+    var productTexts = f.Products.ToDictionary(p => p.Id, p => p.Text);
+    // Footer inputs (desktop pnl_footer): the named, visible slots, the TCS / overall discount / overall freight boxes
+    // (input12-14) among them.
+    var footerInputs = s.FooterInputs.Where(fi => fi.Visible).ToList();
+    var calc = new
+    {
+        footers = footerInputs.Select(fi => new { slot = fi.Slot, label = fi.Label, formula = fi.Formula, type = fi.FormulaType, net = fi.AddToNet, special = fi.IsSpecial }),
+        columns = s.Columns.Select(c => new { db = c.DbName, formula = c.Formula, type = c.FormulaType, net = c.AddToNet }),
+        pairs = VoucherCalculator.Pairs.Select(p => new[] { p.Entry, p.Amount }),
+        taxes = f.Taxes.Select(t => new { id = t.Id, cgst = t.Cgst, igst = t.Igst, cess = t.Cess }),
+        companyState = f.CompanyState,
+        // froundoffauto 1 rounds every voucher's net, stock vouchers too (their round-off box is hidden, not the rounding).
+        autoRoundOff = s.Value("froundoffauto") == "1",
+        productUrl = Url.Action("Product", type.Controller),
+        // Columns with a preload (Transaction Settings): filled from Rate Master when a product is picked.
+        preloadUrl = s.Columns.Any(c => c.Preload is not null) ? Url.Action("Preload", type.Controller) : null,
+        partyUrl = Url.Action("Party", type.Controller),
+        billsUrl = Url.Action("Bills", type.Controller),
+        // Save / Update ask the desktop's stock question first (frm_salinv StockCheck); only vouchers that take stock out.
+        stockCheckUrl = type.StockOut && !type.StockOff ? Url.Action("StockCheck", type.Controller) : null,
+        // Serial numbers (frm_Serialnotrack): typed on a stock-in voucher, picked from those in stock on a stock-out one.
+        serials = Model.SerialTracking ? new { stockIn = !type.StockOut, url = Url.Action("Serials", type.Controller) } : null,
+        voucherId = input.Id,
+        // Supply chain Link (frm_pending): each enabled flow's tab with the rules the window applies.
+        links = Model.LinkTabs.Count == 0 ? null : new
+        {
+            url = Url.Action("Links", type.Controller),
+            // The columns a line links through (a new link clears the others: one link per line).
+            columns = VoucherLinkFlows.Into(type).Select(f => f.Column).Distinct(),
+            tabs = Model.LinkTabs.Select(t => new
+            {
+                flow = t.Flow.Id, title = t.Flow.Source.Title, column = t.Flow.Column,
+                cannotExceed = t.Setting.LinkCannotExceed, tolerance = t.Tolerance, productOnly = t.Setting.ProductOnly
+            })
+        },
+        currencyRates = f.CurrencyRates.ToDictionary(kv => kv.Key.ToString(CultureInfo.InvariantCulture), kv => kv.Value),
+        currencySymbols = f.CurrencySymbols.ToDictionary(kv => kv.Key.ToString(CultureInfo.InvariantCulture), kv => kv.Value),
+        paymentTermDays = f.PaymentTerms.ToDictionary(t => t.Id.ToString(CultureInfo.InvariantCulture), t => t.CreditDays),
+        adjustments = input.Adjustments.Select(a => new { billNo = a.BillNo, amount = a.Amount })
+    };
+    // The header settings as frm_salinv applies them (views, defaults, "Body" = chosen per line).
+    var hs = s.Header;
+    var partyInBody = !type.StockOnly && hs.PartyMode == AccountFieldMode.Body;
+    var accountInBody = !type.StockOnly && hs.AccountMode == AccountFieldMode.Body;
+    var costCenterInBody = hs.CostCenterMode == PlaceFieldMode.Body;
+    var warehouseInBody = hs.WarehouseMode == PlaceFieldMode.Body;
+
+    // frm_salinv: clicking a field's label opens its master in a window (Views/Shared/_MasterLabel.cshtml).
+    async Task MasterLabel(string text, string target, string module, string controller, object createValues) =>
+        await Html.RenderPartialAsync("_MasterLabel", new Manishee.Web.Infrastructure.MasterLabel(text, target, module, controller, createValues));
+
+    // ---- The grid's columns (VoucherGrid.Layout). The party / account / cost center / warehouse columns show only when the
+    // settings put them in the body; Product, Unit, Quantity and Rate are always on the line (the save needs them), so a
+    // settings file that hides one still gets it, after SNo. A hidden Description / Tax keeps a hidden box.
+    GridColumn Synthetic(string db, string caption, GridRole role) => new(new VoucherColumn(0, db, caption, "Normal", 0, "", "", false, 0, ""), role);
+    var gridColumns = VoucherGrid.Layout(s, type)
+        .Where(c => c.Role switch
+        {
+            GridRole.Party => partyInBody, GridRole.Account => accountInBody, GridRole.CostCenter => costCenterInBody, GridRole.Warehouse => warehouseInBody,
+            _ => true
+        }).ToList();
+    var essentials = new List<GridColumn>();
+    if (partyInBody && gridColumns.All(c => c.Role != GridRole.Party)) essentials.Add(Synthetic("fdebitacc", type.PartyLabel, GridRole.Party));
+    if (accountInBody && gridColumns.All(c => c.Role != GridRole.Account)) essentials.Add(Synthetic("fcreditacc", type.AccountLabel, GridRole.Account));
+    if (costCenterInBody && gridColumns.All(c => c.Role != GridRole.CostCenter)) essentials.Add(Synthetic("fcostcenter", "Cost Center", GridRole.CostCenter));
+    if (warehouseInBody && gridColumns.All(c => c.Role != GridRole.Warehouse)) essentials.Add(Synthetic("fwarehouse", "Warehouse", GridRole.Warehouse));
+    foreach (var (db, caption, role) in new[] { ("fprodid", "Product", GridRole.Product), ("funit", "Unit", GridRole.Unit), ("fqty", "Quantity", GridRole.Quantity), ("frate", "Rate", GridRole.Rate) })
+        if (gridColumns.All(c => c.Role != role)) essentials.Add(Synthetic(db, caption, role));
+    gridColumns.InsertRange(gridColumns.Count > 0 && gridColumns[0].Role == GridRole.Number ? 1 : 0, essentials);
+    var showDescription = gridColumns.Any(c => c.Role == GridRole.Description);
+    var showTax = gridColumns.Any(c => c.Role == GridRole.Tax);
+    // Supply chain links (frm_salinv's flink cells): every line carries its link ids; the Link button (frm_pending) shows
+    // when Supply Chain Settings enables a flow into this voucher.
+    var linkColumns = VoucherLinkFlows.Columns(type);
+    var canLink = Model.LinkTabs.Count > 0;
+
+    // One line's cells in grid order: l null = the "+ Add line" template (data-name instead of name, no values).
+    async Task LineCells(VoucherLineInput? l, int i)
+    {
+        var template = l is null;
+        var prefix = $"Input.Lines[{i}]";
+        string? Name(string field) => template ? null : $"{prefix}.{field}";
+        string? Data(string field) => template ? field : null;
+        string? Err(string field) => template ? null : ViewData.ModelState.TryGetValue($"{prefix}.{field}", out var st) && st.Errors.Count > 0 ? st.Errors[0].ErrorMessage : null;
+        foreach (var c in gridColumns)
+        {
+            var ro = c.ReadOnly;
+            var mand = c.Mandatory ? " mandatory" : "";
+            switch (c.Role)
+            {
+                case GridRole.Number:
+                    <td class="text-center small text-muted line-no">@(template ? "" : (i + 1).ToString(CultureInfo.InvariantCulture))</td>
+                    break;
+                case GridRole.Party:
+                    <td>
+                        <input name="@Name("PartyText")" data-name="@Data("PartyText")" value="@(l is null ? "" : l.PartyText ?? (l.PartyId != 0 ? f.Parties.Where(p => p.Id == l.PartyId).Select(p => p.Text).FirstOrDefault() : ""))"
+                               list="parties-list" class="form-control form-control-sm mandatory" aria-label="@c.Caption" placeholder="Type to search..." autocomplete="off" readonly="@ro" />
+                        @if (Err("PartyText") is { } e1) { <span class="text-danger small">@e1</span> }
+                    </td>
+                    break;
+                case GridRole.Account:
+                    <td>
+                        <select name="@Name("AccountId")" data-name="@Data("AccountId")" class="form-select form-select-sm mandatory@(ro ? " pe-none" : "")" aria-label="@c.Caption" tabindex="@(ro ? "-1" : null)" data-searchable data-placeholder="Type to search...">
+                            <option value="0">Select...</option>
+                            @foreach (var a in f.Accounts) { <option value="@a.Id" selected="@(l is not null && a.Id == l.AccountId)">@a.Name</option> }
+                        </select>
+                        @if (Err("AccountId") is { } e2) { <span class="text-danger small">@e2</span> }
+                    </td>
+                    break;
+                case GridRole.CostCenter or GridRole.Warehouse:
+                    var field = c.Role == GridRole.CostCenter ? "CostCenterId" : "WarehouseId";
+                    var current = l is null ? 0 : c.Role == GridRole.CostCenter ? l.CostCenterId : l.WarehouseId;
+                    <td>
+                        <select name="@Name(field)" data-name="@Data(field)" class="form-select form-select-sm@(mand)@(ro ? " pe-none" : "")" aria-label="@c.Caption" tabindex="@(ro ? "-1" : null)">
+                            <option value="0">(none)</option>
+                            @foreach (var o in c.Role == GridRole.CostCenter ? f.CostCenters : f.Warehouses) { <option value="@o.Id" selected="@(o.Id == current)">@o.Name</option> }
+                        </select>
+                        @if (Err(field) is { } e3) { <span class="text-danger small">@e3</span> }
+                    </td>
+                    break;
+                case GridRole.Product:
+                    var text = l is null ? "" : l.ProductText ?? (l.ProductId != 0 && productTexts.TryGetValue(l.ProductId, out var pn) ? pn : "");
+                    <td>
+                        <input name="@Name("ProductText")" data-name="@Data("ProductText")" value="@text" list="products-list" class="form-control form-control-sm product mandatory"
+                               aria-label="@c.Caption" placeholder="Type to search..." readonly="@ro" />
+                        <input type="hidden" name="@Name("ProductId")" data-name="@Data("ProductId")" value="@(l?.ProductId ?? 0)" class="product-id" />
+                        @foreach (var lc in linkColumns)
+                        {
+                            <input type="hidden" name="@Name($"Links[{lc}]")" data-name="@Data($"Links[{lc}]")" value="@(l?.Links.GetValueOrDefault(lc) ?? 0)" class="link-id" data-col="@lc" />
+                        }
+                        @if (linkColumns.Count > 0)
+                        {
+                            <input type="hidden" name="@Name("LinkStatus")" data-name="@Data("LinkStatus")" value="@l?.LinkStatus" class="link-status-value" />
+                        }
+                        @if (!showDescription)
+                        {
+                            <input type="hidden" name="@Name("Description")" data-name="@Data("Description")" value="@l?.Description" class="description" />
+                        }
+                        @if (!showTax)
+                        {
+                            <input type="hidden" name="@Name("TaxId")" data-name="@Data("TaxId")" value="@(l?.TaxId ?? 0)" class="tax" />
+                        }
+                        @if (Err("ProductText") is { } e4) { <span class="text-danger small">@e4</span> }
+                    </td>
+                    break;
+                case GridRole.Description:
+                    <td>
+                        <textarea name="@Name("Description")" data-name="@Data("Description")" rows="1" maxlength="4000" class="form-control form-control-sm description@(mand)" aria-label="@c.Caption" readonly="@ro">@l?.Description</textarea>
+                        @if (Err("Description") is { } e5) { <span class="text-danger small">@e5</span> }
+                    </td>
+                    break;
+                case GridRole.Unit:
+                    <td>
+                        <select name="@Name("UnitId")" data-name="@Data("UnitId")" class="form-select form-select-sm unit mandatory@(ro ? " pe-none" : "")" aria-label="@c.Caption" tabindex="@(ro ? "-1" : null)">
+                            @if (l is not null) { <option value="@l.UnitId">...</option> }
+                        </select>
+                        @if (Err("UnitId") is { } e6) { <span class="text-danger small">@e6</span> }
+                    </td>
+                    break;
+                case GridRole.Tax:
+                    <td>
+                        <select name="@Name("TaxId")" data-name="@Data("TaxId")" class="form-select form-select-sm tax@(mand)@(ro ? " pe-none" : "")" aria-label="@c.Caption" tabindex="@(ro ? "-1" : null)">
+                            <option value="0">(none)</option>
+                            @foreach (var t in f.Taxes) { <option value="@t.Id" selected="@(l is not null && t.Id == l.TaxId)">@t.Name</option> }
+                        </select>
+                        @if (Err("TaxId") is { } e7) { <span class="text-danger small">@e7</span> }
+                    </td>
+                    break;
+                case GridRole.Quantity:
+                    <td>
+                        @if (Model.SerialTracking)
+                        {
+                            @* Serial numbers (Inventory Settings "Enable Serial No"): the line's frm_Serialnotrack window. *@
+                            var serialCount = l is null ? 0 : VoucherSerials.Parse(l.SerialText).Count;
+                            <div class="input-group input-group-sm flex-nowrap">
+                                <input name="@Name("Quantity")" data-name="@Data("Quantity")" value="@(l is null ? "" : N(l.Quantity))" class="form-control form-control-sm text-end qty mandatory" inputmode="decimal" aria-label="@c.Caption" readonly="@ro" />
+                                <button type="button" class="btn btn-outline-secondary serial-btn" title="Serial numbers" aria-label="Serial numbers of this line">S/N<span class="serial-count">@(serialCount > 0 ? $" {serialCount}" : "")</span></button>
+                            </div>
+                            <textarea name="@Name("SerialText")" data-name="@Data("SerialText")" class="d-none serial-text" aria-hidden="true" tabindex="-1">@l?.SerialText</textarea>
+                            @if (Err("SerialText") is { } es) { <span class="text-danger small">@es</span> }
+                        }
+                        else
+                        {
+                            <input name="@Name("Quantity")" data-name="@Data("Quantity")" value="@(l is null ? "" : N(l.Quantity))" class="form-control form-control-sm text-end qty mandatory" inputmode="decimal" aria-label="@c.Caption" readonly="@ro" />
+                        }
+                        @if (Err("Quantity") is { } e8) { <span class="text-danger small">@e8</span> }
+                    </td>
+                    break;
+                case GridRole.Rate:
+                    <td>
+                        <input name="@Name("Rate")" data-name="@Data("Rate")" value="@(l is null ? "" : N(l.Rate))" class="form-control form-control-sm text-end rate @(type.RateRequired && c.Mandatory ? "mandatory" : "")" inputmode="decimal" aria-label="@c.Caption" readonly="@ro" />
+                        @if (Err("Rate") is { } e9) { <span class="text-danger small">@e9</span> }
+                    </td>
+                    break;
+                case GridRole.Entry:
+                    <td>
+                        <input name="@Name($"Entries[{c.DbName}]")" data-name="@Data($"Entries[{c.DbName}]")" value="@(l is not null && l.Entries.TryGetValue(c.DbName, out var ev) ? N(ev) : "")" data-col="@c.DbName"
+                               class="form-control form-control-sm text-end entry@(mand)" inputmode="decimal" aria-label="@c.Caption" readonly="@ro" />
+                        @if (Err($"Entries[{c.DbName}]") is { } e10) { <span class="text-danger small">@e10</span> }
+                    </td>
+                    break;
+                case GridRole.TaxRate:
+                    <td class="text-end small taxcol" data-col="@c.DbName"></td>
+                    break;
+                case GridRole.Amount:
+                    <td class="text-end small amountcol" data-col="@c.DbName"></td>
+                    break;
+                case GridRole.LinkStatus:
+                    <td class="small text-nowrap link-status">@l?.LinkStatus</td>
+                    break;
+                case GridRole.Extra:
+                    var ename = $"Extras[{c.DbName}]";
+                    var ev2 = l is not null && l.Extras.TryGetValue(c.DbName, out var xv) ? xv ?? "" : "";
+                    <td>
+                        @switch (c.FieldType)
+                        {
+                            case ExtraFieldType.Combobox:
+                                <select name="@Name(ename)" data-name="@Data(ename)" class="form-select form-select-sm@(mand)@(ro ? " pe-none" : "")" aria-label="@c.Caption" tabindex="@(ro ? "-1" : null)">
+                                    <option value="0"></option>
+                                    @foreach (var o in Model.GridOptions.TryGetValue(c.Setting.Order, out var gopts) ? gopts : Array.Empty<Manishee.Domain.Masters.LookupItem>())
+                                    {
+                                        <option value="@o.Id" selected="@(o.Id.ToString(CultureInfo.InvariantCulture) == ev2)">@o.Name</option>
+                                    }
+                                </select>
+                                break;
+                            case ExtraFieldType.MultilineText:
+                                <textarea name="@Name(ename)" data-name="@Data(ename)" rows="1" maxlength="1000" class="form-control form-control-sm line-multiline@(mand)" aria-label="@c.Caption" readonly="@ro">@ev2</textarea>
+                                break;
+                            case ExtraFieldType.Date or ExtraFieldType.MaskedDate:
+                                <input name="@Name(ename)" data-name="@Data(ename)" value="@ev2" type="date" class="form-control form-control-sm@(mand)" aria-label="@c.Caption" readonly="@ro" />
+                                break;
+                            case ExtraFieldType.Number or ExtraFieldType.Decimal:
+                                <input name="@Name(ename)" data-name="@Data(ename)" value="@(ev2 == "0" ? "" : ev2)" class="form-control form-control-sm text-end@(mand)" inputmode="@(c.FieldType == ExtraFieldType.Number ? "numeric" : "decimal")" aria-label="@c.Caption" readonly="@ro" />
+                                break;
+                            default:
+                                <input name="@Name(ename)" data-name="@Data(ename)" value="@ev2" maxlength="100" class="form-control form-control-sm@(mand)" aria-label="@c.Caption" readonly="@ro" />
+                                break;
+                        }
+                        @if (Err(ename) is { } e11) { <span class="text-danger small">@e11</span> }
+                    </td>
+                    break;
+                default:
+                    <td class="small text-muted" title="@c.Caption is not available on the web"></td>
+                    break;
+            }
+        }
+        await Task.CompletedTask;
+    }
+    // The masters behind the header fields: (rights module, controller, values for a new record).
+    var masters = new Dictionary<string, (string Module, string Controller, object Values)>
+    {
+        // A new record goes under the group the box lists (Transaction Settings' group, or the parent of the child chosen there).
+        ["PartyId"] = (TreeMasters.Account.RightsModule, "AccountMaster", new { parent = f.Party.Group, popup = 1 }),
+        ["AccountId"] = (TreeMasters.Account.RightsModule, "AccountMaster", new { parent = f.Account.Group, popup = 1 }),
+        ["PaymentTermsId"] = (Manishee.Domain.Security.Modules.PaymentTerms, "PaymentTerms", new { popup = 1 }),
+        ["CostCenterId"] = (TreeMasters.CostCenter.RightsModule, "CostCenter", new { parent = f.CostCenter.Group, popup = 1 }),
+        ["WarehouseId"] = (TreeMasters.Warehouse.RightsModule, "Warehouse", new { parent = f.Warehouse.Group, popup = 1 }),
+        ["ShipToId"] = (TreeMasters.ShipTo.RightsModule, "ShipTo", new { popup = 1 }),
+        ["ProductId"] = (TreeMasters.Product.RightsModule, "ProductMaster", new { popup = 1 })
+    };
+    // readOnly: the settings' view "Readonly" (frm_salinv: the box is disabled); the value still posts.
+    // searchable: a box you type in to narrow the choices (site.js data-searchable), as the party box is.
+    async Task Select(string name, string label, int value, IEnumerable<(int Id, string Name)> items, bool show = true, string? none = "(none)", bool mandatory = false, bool readOnly = false,
+        bool searchable = false)
+    {
+        if (!show) { <input type="hidden" name="Input.@name" value="@value" /> return; }
+        var labelText = label + (mandatory && !readOnly && !label.EndsWith("*") ? " *" : "");
+        <div class="col-sm-6 col-lg-3">
+            <label for="Input_@name" class="form-label small mb-1">@if (masters.TryGetValue(name, out var m)) { await MasterLabel(labelText, "Input_" + name, m.Module, m.Controller, m.Values); } else { @labelText }</label>
+            @if (readOnly) { <input type="hidden" name="Input.@name" value="@value" /> }
+            <select id="Input_@name" name="@(readOnly ? null : "Input." + name)" class="form-select form-select-sm @(mandatory && !readOnly ? "mandatory" : "")" disabled="@readOnly" data-searchable="@(searchable ? "" : null)" data-placeholder="@(searchable ? "Type to search..." : null)">
+                @if (none is not null) { <option value="0">@none</option> }
+                @foreach (var (id, text) in items)
+                {
+                    <option value="@id" selected="@(id == value)">@text</option>
+                }
+            </select>
+            @Html.ValidationMessage("Input." + name, new { @class = "text-danger small" })
+        </div>
+        await Task.CompletedTask;
+    }
+
+    // Header custom fields, laid out like the desktop's Custom / Custom1 tabs (GetTransactionCustomization): the first 15
+    // visible fields on "Custom", the rest on "Custom1"; one box per data type.
+    var visibleCustom = s.CustomFields.Where(cf => cf.Visible).ToList();
+    var customTabs = visibleCustom.Chunk(VoucherCustomField.FieldsPerTab).Select((fields, i) => (Id: $"custom{i}", Title: i == 0 ? "Custom" : $"Custom{i}", Fields: fields)).ToList();
+    bool HasError(string key) => ViewData.ModelState.TryGetValue(key, out var st) && st.Errors.Count > 0;
+    bool TabHasError(IEnumerable<VoucherCustomField> fields) => fields.Any(cf => HasError($"Input.Custom[{cf.Slot}]"));
+    var headerHasError = ViewData.ModelState.Any(kv => kv.Value!.Errors.Count > 0 && kv.Key.StartsWith("Input.", StringComparison.Ordinal)
+        && !kv.Key.StartsWith("Input.Custom[", StringComparison.Ordinal) && !kv.Key.StartsWith("Input.Lines", StringComparison.Ordinal)
+        && !kv.Key.StartsWith("Input.Adjustments", StringComparison.Ordinal) && !kv.Key.StartsWith("Input.Attachments[", StringComparison.Ordinal));
+    // Attachment tab (desktop tab_attachments): the slots with a name that are not hidden.
+    var attachments = s.Attachments.Where(a => a.Visible).ToList();
+    var attachHasError = attachments.Any(a => HasError($"Input.Attachments[{a.Slot}]"));
+    // After a failed save, open the first tab with an error (the desktop selects the tab of the empty field).
+    var activeTab = headerHasError ? "header"
+        : customTabs.FirstOrDefault(t => TabHasError(t.Fields)) is { Id: not null } errTab ? errTab.Id
+        : attachHasError ? "attach" : "header";
+    async Task CustomField(VoucherCustomField cf)
+    {
+        var val = input.Custom.TryGetValue(cf.Slot, out var cv) ? cv ?? "" : "";
+        var id = $"custom-{cf.Slot}";
+        var name = $"Input.Custom[{cf.Slot}]";
+        var css = $"form-control form-control-sm{(cf.Mandatory ? " mandatory" : "")}";
+        <div class="col-sm-6 col-lg-3">
+            <label for="@id" class="form-label small mb-1">@cf.Label@(cf.Mandatory ? " *" : "")</label>
+            @switch (cf.Kind)
+            {
+                case CustomFieldKind.Combobox:
+                    var options = Model.CustomOptions.TryGetValue(cf.Slot, out var o) ? o : Array.Empty<Manishee.Domain.Masters.LookupItem>();
+                    <select id="@id" name="@name" class="form-select form-select-sm@(cf.Mandatory ? " mandatory" : "")" disabled="@cf.ReadOnly">
+                        <option value="0">Select...</option>
+                        @foreach (var opt in options)
+                        {
+                            <option value="@opt.Id" selected="@(opt.Id.ToString(CultureInfo.InvariantCulture) == val)">@opt.Name</option>
+                        }
+                    </select>
+                    @if (cf.ReadOnly) { <input type="hidden" name="@name" value="@val" /> }
+                    break;
+                case CustomFieldKind.MultilineText:
+                    <textarea id="@id" name="@name" class="@css custom-multiline" rows="1" maxlength="@cf.MaxLength" readonly="@cf.ReadOnly">@val</textarea>
+                    break;
+                case CustomFieldKind.Date:
+                case CustomFieldKind.MaskedDate:
+                    <input id="@id" name="@name" value="@val" type="date" class="@css" readonly="@cf.ReadOnly" />
+                    break;
+                case CustomFieldKind.Number:
+                    <input id="@id" name="@name" value="@val" class="@css text-end" inputmode="numeric" pattern="-?[0-9]*" maxlength="@cf.MaxLength" readonly="@cf.ReadOnly" />
+                    break;
+                case CustomFieldKind.Decimal:
+                    <input id="@id" name="@name" value="@val" class="@css text-end" inputmode="decimal" maxlength="@cf.MaxLength" readonly="@cf.ReadOnly" />
+                    break;
+                case CustomFieldKind.Image:
+                    <input id="@id" class="form-control form-control-sm" value="Image: add it in the desktop app" disabled />
+                    break;
+                default:
+                    <input id="@id" name="@name" value="@val" class="@css" maxlength="@cf.MaxLength" readonly="@cf.ReadOnly" />
+                    break;
+            }
+            @Html.ValidationMessage(name, new { @class = "text-danger small" })
+        </div>
+        await Task.CompletedTask;
+    }
+}
+
+<partial name="_VoucherFormTitle" model="Model" />
+<partial name="_VoucherErrorDialog" />
+
+<form asp-action="@(Model.IsEdit ? "Edit" : "Create")" asp-route-id="@(Model.IsEdit ? input.Id : null)" method="post" id="voucher-form" autocomplete="off" enctype="multipart/form-data">
+    @* The stock question when the form's own dialog did not run (no script): Yes saves / updates with negative stock,
+       No goes back to the lines (frm_salinv StockCheck's Yes / No). *@
+    @if (confirmError is not null)
+    {
+        <div class="alert alert-warning" role="alert" id="confirm-negative-box">
+            <p class="mb-2">@confirmError</p>
+            <button type="submit" class="btn btn-sm btn-warning" name="Input.ConfirmNegativeStock" value="true">Yes</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="confirm-negative-no">No</button>
+        </div>
+    }
+
+    @* Header tabs as the desktop's tabControl_header: Header, then Custom / Custom1 when custom fields are set up. *@
+    <ul class="nav nav-tabs voucher-tabs mb-2" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "header" ? "active" : "")" id="tab-header" data-bs-toggle="tab" data-bs-target="#pane-header" type="button" role="tab" aria-controls="pane-header" aria-selected="@(activeTab == "header" ? "true" : "false")">Header</button>
+        </li>
+        @foreach (var tab in customTabs)
+        {
+            var err = TabHasError(tab.Fields);
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(activeTab == tab.Id ? "active" : "") @(err ? "text-danger" : "")" id="tab-@tab.Id" data-bs-toggle="tab" data-bs-target="#pane-@tab.Id" type="button" role="tab" aria-controls="pane-@tab.Id" aria-selected="@(activeTab == tab.Id ? "true" : "false")">
+                    @tab.Title <span class="tab-count">(@tab.Fields.Length)</span>
+                    @if (err) { <span class="visually-hidden">(has errors)</span><span aria-hidden="true"> !</span> }
+                </button>
+            </li>
+        }
+        @if (attachments.Count > 0)
+        {
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(activeTab == "attach" ? "active" : "") @(attachHasError ? "text-danger" : "")" id="tab-attach" data-bs-toggle="tab" data-bs-target="#pane-attach" type="button" role="tab" aria-controls="pane-attach" aria-selected="@(activeTab == "attach" ? "true" : "false")">
+                    Attachment <span class="tab-count">(@attachments.Count)</span>
+                    @if (attachHasError) { <span class="visually-hidden">(has errors)</span><span aria-hidden="true"> !</span> }
+                </button>
+            </li>
+        }
+        @* E_Way Bill / E-Invoice / Export (GST › Voucher Type) after Attachment, in the same tab bar. *@
+        @if (Model.EDocState.Any)
+        {
+            <partial name="_VoucherEDocuments" model="Model" view-data="@(new ViewDataDictionary(ViewData) { ["EDocPart"] = "tabs" })" />
+        }
+    </ul>
+    <div class="tab-content">
+    <div class="tab-pane fade @(activeTab == "header" ? "show active" : "")" id="pane-header" role="tabpanel" aria-labelledby="tab-header" tabindex="0">
+    <div class="row g-2 mb-3">
+        <div class="col-sm-6 col-lg-3">
+            @* Read-only: numbered from the FinancialYear Setting's series; typed only when the voucher has no series. *@
+            @* Allow User ("A"): the number is typed. *@
+            @{ var numberLocked = !input.UserNumber && (Model.IsEdit || input.SuggestedNumber is not null || hs.NumberReadOnly); }
+            <label for="Input_Number" class="form-label small mb-1">@type.NumberLabel@(numberLocked ? "" : " *")</label>
+            <input id="Input_Number" name="Input.Number" value="@input.Number" class="form-control form-control-sm @(numberLocked ? "" : "mandatory")" maxlength="50" readonly="@numberLocked"
+                   title="@(Model.IsEdit ? null : numberLocked ? "Assigned automatically from the numbering series when you save" : "No numbering series is set for this voucher in FinancialYear Setting: enter the number")"
+                   placeholder="@(numberLocked ? "Next number" : "Enter number")" />
+            <input type="hidden" name="Input.SuggestedNumber" value="@input.SuggestedNumber" />
+            @Html.ValidationMessage("Input.Number", new { @class = "text-danger small" })
+        </div>
+        <div class="col-6 col-lg-3">
+            <label for="Input_Date" class="form-label small mb-1">Date *</label>
+            @* Opening Stock: the day before the financial year, not editable (frm_salinv dt_invoice_date.Enabled = false). *@
+            @* finvoicedate "1" also locks it (dt_invoice_date.Enabled = false). *@
+            <input id="Input_Date" name="Input.Date" type="date" value="@D(input.Date)" max="@D(DateTime.Today)" class="form-control form-control-sm mandatory" required
+                   readonly="@(type.FixedOpeningDate || hs.DateReadOnly)" title="@(type.FixedOpeningDate ? "Opening stock is dated the day before the financial year starts" : null)" />
+            @Html.ValidationMessage("Input.Date", new { @class = "text-danger small" })
+        </div>
+        @if (type.StockOnly)
+        {
+            @* Stock vouchers (frm_salinv voucherfdflg 4-6): no due date, currency, party, account, place of supply or payment terms. *@
+            <input type="hidden" name="Input.DueDate" value="@D(input.Date)" />
+            <input type="hidden" name="Input.CurrencyId" value="@input.CurrencyId" />
+            <input type="hidden" name="Input.PartyId" value="0" />
+            <input type="hidden" name="Input.AccountId" value="0" />
+            <input type="hidden" name="Input.PlaceOfSupplyId" value="0" />
+            <input type="hidden" name="Input.PaymentTermsId" value="0" />
+        }
+        else
+        {
+        <div class="col-6 col-lg-3">
+            <label for="Input_DueDate" class="form-label small mb-1">Due Date *</label>
+            <input id="Input_DueDate" name="Input.DueDate" type="date" value="@D(input.DueDate)" class="form-control form-control-sm mandatory" required />
+            @Html.ValidationMessage("Input.DueDate", new { @class = "text-danger small" })
+        </div>
+        }
+        @if (!type.StockOnly)
+        {
+            // Currency with its conversion rate beside it (frm_salinv cmb_currency + read-only txt_conv = fl_currency.fconvrate);
+            // fcurrencyview "1" disables the box.
+            <div class="col-sm-6 col-lg-3">
+                <label for="Input_CurrencyId" class="form-label small mb-1">Currency * / Conversion</label>
+                @if (hs.CurrencyReadOnly) { <input type="hidden" name="Input.CurrencyId" value="@input.CurrencyId" /> }
+                <div class="input-group input-group-sm">
+                    <select id="Input_CurrencyId" name="@(hs.CurrencyReadOnly ? null : "Input.CurrencyId")" class="form-select form-select-sm mandatory" disabled="@hs.CurrencyReadOnly">
+                        @foreach (var c in f.Currencies)
+                        {
+                            <option value="@c.Id" selected="@(c.Id == input.CurrencyId)">@c.Name</option>
+                        }
+                    </select>
+                    <input id="conversion" class="form-control form-control-sm text-end flex-grow-0 conversion-rate" readonly tabindex="-1" aria-label="Conversion" title="Conversion"
+                           value="@(f.CurrencyRates.TryGetValue(input.CurrencyId, out var conv) ? conv.ToString("0.######", CultureInfo.InvariantCulture) : "")" />
+                </div>
+                @Html.ValidationMessage("Input.CurrencyId", new { @class = "text-danger small" })
+            </div>
+        }
+        @* The party list (datalist) serves the header box and, in "Body" mode, each line's party box. *@
+        @if (!type.StockOnly)
+        {
+            <datalist id="parties-list">
+                @foreach (var p in f.Parties) { <option value="@p.Text" data-id="@p.Id"></option> }
+            </datalist>
+        }
+        @if (!type.StockOnly && !partyInBody)
+        {
+        // fdebitAccview: "Readonly" disables the box; "Body" moves it to the lines.
+        var partyLocked = hs.PartyMode == AccountFieldMode.ReadOnly;
+        <div class="col-sm-6 col-lg-3">
+            <label for="Input_PartyText" class="form-label small mb-1">@{ var pm = masters["PartyId"]; await MasterLabel(type.PartyLabel + " *", "party", pm.Module, pm.Controller, pm.Values); }</label>
+            <input id="Input_PartyText" name="Input.PartyText" value="@(input.PartyText ?? (input.PartyId != 0 ? f.Parties.Where(p => p.Id == input.PartyId).Select(p => p.Text).FirstOrDefault() : ""))" list="parties-list" class="form-control form-control-sm mandatory" placeholder="Type to search..." autocomplete="off" readonly="@partyLocked" />
+            <input type="hidden" id="Input_PartyId" name="Input.PartyId" value="@input.PartyId" />
+            @Html.ValidationMessage("Input.PartyId", new { @class = "text-danger small" })
+        </div>
+        }
+        else if (!type.StockOnly)
+        {
+            <input type="hidden" name="Input.PartyId" value="0" />
+        }
+        @if (!type.StockOnly)
+        {
+            // fcreditAccview: "Readonly" disables the box; "Body" moves it to the lines.
+            if (!accountInBody)
+            {
+                await Select("AccountId", type.AccountLabel + " *", input.AccountId, f.Accounts.Select(c => (c.Id, c.Name)), true, "Select...", true, hs.AccountMode == AccountFieldMode.ReadOnly,
+                    searchable: true);
+            }
+            else
+            {
+                <input type="hidden" name="Input.AccountId" value="0" />
+            }
+            // Place of supply and payment terms are always on the form; view "1" disables them.
+            await Select("PlaceOfSupplyId", "Place of Supply", input.PlaceOfSupplyId, f.States.Select(c => (c.Id, c.Name)), true, "Select...", mandatory: true, readOnly: hs.PlaceOfSupplyReadOnly);
+            await Select("PaymentTermsId", "Payment Terms", input.PaymentTermsId, f.PaymentTerms.Select(c => (c.Id, c.Name)), true, readOnly: hs.PaymentTermsReadOnly);
+        }
+        @* A party chosen per line has no ship to (custmerflag 1). *@
+        @if (type.AddShipping && !partyInBody)
+        {
+            // frm_salinv: "Add Shipping" shows the Ship To box (the customer's records from Ship To Master); fshiptoview 1 = box disabled.
+            var shipLocked = hs.ShipToReadOnly;
+            // The tick box sits on the label line and the box stays in place (greyed out until ticked), so the row lines up;
+            // the desktop hides the box instead.
+            <div class="col-sm-6 col-lg-3">
+                <div class="label-check">
+                    <input id="Input_AddShipping" name="Input.AddShipping" type="checkbox" value="true" class="form-check-input" checked="@input.AddShipping" />
+                    <input type="hidden" name="Input.AddShipping" value="false" />
+                    <label for="Input_AddShipping" class="form-label small mb-0">Add Shipping</label>
+                    <span class="form-label small mb-0">(@{ var sm = masters["ShipToId"]; await MasterLabel("Ship To", "Input_ShipToId", sm.Module, sm.Controller, sm.Values); })</span>
+                </div>
+                <select id="Input_ShipToId" name="Input.ShipToId" class="form-select form-select-sm @(input.AddShipping ? "mandatory" : "")" aria-label="Ship To" data-locked="@(shipLocked ? "true" : "false")"
+                        disabled="@(shipLocked || !input.AddShipping)">
+                    <option value="0">@(input.AddShipping ? "Select ship to..." : "No shipping")</option>
+                    @foreach (var st in Model.ShipTos)
+                    {
+                        <option value="@st.Id" selected="@(input.AddShipping && st.Id == input.ShipToId)">@st.Name</option>
+                    }
+                </select>
+                @if (shipLocked && input.AddShipping) { <input type="hidden" name="Input.ShipToId" value="@input.ShipToId" /> }
+                <div id="shipto-empty" class="form-text small mt-0 @(input.AddShipping && Model.ShipTos.Count == 0 ? "" : "d-none")">No ship to configured for this @type.PartyLabel.ToLowerInvariant() in Ship To Master.</div>
+                @Html.ValidationMessage("Input.ShipToId", new { @class = "text-danger small" })
+            </div>
+        }
+        else
+        {
+            <input type="hidden" name="Input.ShipToId" value="0" />
+            <input type="hidden" name="Input.AddShipping" value="false" />
+        }
+        @* frm_salinv: the price book box is hidden and set to the Default price book (1). *@
+        <input type="hidden" name="Input.PriceBookId" value="@input.PriceBookId" />
+        @* fcostcenterview / fwarehouseview: 1 disabled, 2 hidden (the value kept), 3 "Body" (chosen per line). *@
+        @{ await Select("CostCenterId", "Cost Center", costCenterInBody ? 0 : input.CostCenterId, f.CostCenters.Select(c => (c.Id, c.Name)),
+               hs.CostCenterMode is PlaceFieldMode.Normal or PlaceFieldMode.ReadOnly, readOnly: hs.CostCenterMode == PlaceFieldMode.ReadOnly); }
+        @{ await Select("WarehouseId", "Warehouse", warehouseInBody ? 0 : input.WarehouseId, f.Warehouses.Select(c => (c.Id, c.Name)),
+               hs.WarehouseMode is PlaceFieldMode.Normal or PlaceFieldMode.ReadOnly, readOnly: hs.WarehouseMode == PlaceFieldMode.ReadOnly); }
+
+        <div class="col-sm-6 col-lg-3">
+            @* Purchase bill: "Enter Bill No" when the supplier is on the header; fcustomerorderno "1" disables the box. *@
+            @{ var orderNoRequired = type.Index == VoucherTypes.PurchaseBill.Index && !partyInBody; }
+            <label for="Input_CustomerOrderNo" class="form-label small mb-1">@type.OrderNoLabel@(orderNoRequired ? " *" : "")</label>
+            <input id="Input_CustomerOrderNo" name="Input.CustomerOrderNo" value="@input.CustomerOrderNo" class="form-control form-control-sm @(orderNoRequired ? "mandatory" : "")" maxlength="100" readonly="@hs.OrderNoReadOnly" />
+            @Html.ValidationMessage("Input.CustomerOrderNo", new { @class = "text-danger small" })
+        </div>
+        @if (!type.StockOnly)
+        {
+        <div class="col-sm-6 col-lg-3">
+            <label for="Input_CustomerOrderDate" class="form-label small mb-1">@type.OrderNoLabel.Replace(" No", "") Date</label>
+            <input id="Input_CustomerOrderDate" name="Input.CustomerOrderDate" type="date" value="@D(input.CustomerOrderDate)" class="form-control form-control-sm" readonly="@hs.OrderDateReadOnly" />
+        </div>
+        }
+        @* Update Stock shows only with fupdatestockview "0"; orders, quotations and notes never move stock. *@
+        @if (hs.UpdateStockVisible && !type.StockOff)
+        {
+            <div class="col-sm-6 col-lg-3">
+                <span class="form-label small mb-1 d-block" aria-hidden="true">&nbsp;</span>
+                <div class="form-check field-check">
+                    <input id="Input_UpdateStock" name="Input.UpdateStock" type="checkbox" value="true" class="form-check-input" checked="@input.UpdateStock" />
+                    <input type="hidden" name="Input.UpdateStock" value="false" />
+                    <label for="Input_UpdateStock" class="form-check-label small">Update Stock</label>
+                </div>
+            </div>
+        }
+        else
+        {
+            <input type="hidden" name="Input.UpdateStock" value="@(input.UpdateStock && !type.StockOff ? "true" : "false")" />
+        }
+    </div>
+    </div>
+    @foreach (var tab in customTabs)
+    {
+        <div class="tab-pane fade @(activeTab == tab.Id ? "show active" : "")" id="pane-@tab.Id" role="tabpanel" aria-labelledby="tab-@tab.Id" tabindex="0">
+            <div class="row g-2 mb-3">
+                @foreach (var cf in tab.Fields)
+                {
+                    await CustomField(cf);
+                }
+            </div>
+        </div>
+    }
+    @if (attachments.Count > 0)
+    {
+        <div class="tab-pane fade @(activeTab == "attach" ? "show active" : "")" id="pane-attach" role="tabpanel" aria-labelledby="tab-attach" tabindex="0">
+            <div class="row g-2 mb-2">
+                @foreach (var a in attachments)
+                {
+                    var stored = Model.IsEdit && Model.StoredAttachments.Contains(a.Slot);
+                    var src = stored ? Url.Action("Attachment", type.Controller, new { id = input.Id, slot = a.Slot }) : null;
+                    <div class="col-sm-6 col-lg-3">
+                        <label for="attachment-@a.Slot" class="form-label small mb-1">@a.Label@(a.Mandatory ? " *" : "")</label>
+                        <div class="attachment-box mb-1" id="attachment-preview-@a.Slot">
+                            @if (stored)
+                            {
+                                <a href="@src" target="_blank" rel="noopener" title="Open full size (zoom)"><img src="@src" alt="@a.Label" /></a>
+                            }
+                            else
+                            {
+                                <span class="small text-muted">No picture</span>
+                            }
+                        </div>
+                        <input id="attachment-@a.Slot" name="Attachment@(a.Slot)" type="file" accept=".jpg,.jpeg,.png,.gif,.bmp,image/jpeg,image/png,image/gif,image/bmp"
+                               class="form-control form-control-sm attachment-input @(a.Mandatory && !stored ? "mandatory" : "")" data-slot="@a.Slot" disabled="@a.ReadOnly" />
+                        @if (stored)
+                        {
+                            <div class="d-flex gap-3 small mt-1">
+                                <a href="@Url.Action("Attachment", type.Controller, new { id = input.Id, slot = a.Slot, download = true })" data-download>Download</a>
+                                @if (!a.ReadOnly)
+                                {
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" name="Input.RemoveAttachments" value="@a.Slot" id="remove-attachment-@a.Slot" />
+                                        <label class="form-check-label" for="remove-attachment-@a.Slot">Remove</label>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        @Html.ValidationMessage($"Input.Attachments[{a.Slot}]", new { @class = "text-danger small" })
+                    </div>
+                }
+            </div>
+            <p class="small text-muted mb-3">JPEG, PNG, GIF or BMP, up to 5 MB each. Pictures are stored with the voucher when you save@(ViewData.ModelState.IsValid ? "" : " (after an error, choose new pictures again)").</p>
+        </div>
+    }
+    @if (Model.EDocState.Any)
+    {
+        <partial name="_VoucherEDocuments" model="Model" view-data="@(new ViewDataDictionary(ViewData) { ["EDocPart"] = "panes" })" />
+    }
+    </div>
+
+    @* The e-documents' "On save, generate" choice, in view whichever tab is open. *@
+    @if (Model.EDocState.Any)
+    {
+        <partial name="_VoucherEDocuments" model="Model" view-data="@(new ViewDataDictionary(ViewData) { ["EDocPart"] = "generate" })" />
+    }
+
+    <datalist id="products-list">
+        @foreach (var p in f.Products)
+        {
+            <option value="@p.Text" data-id="@p.Id"></option>
+        }
+    </datalist>
+
+    @* The line grid as Transaction Settings lays it out (frm_salinv dgv_salinv, VoucherGrid): the Normal / Readonly / Mandatory
+       columns with their Fieldname captions, in the grid's order and "index" places, width × 100 px. *@
+    <div class="table-responsive mb-2">
+        <table class="table table-sm table-bordered align-middle mb-0 voucher-lines" id="lines">
+            <thead class="table-light small">
+                <tr>
+                    @foreach (var c in gridColumns)
+                    {
+                        var numeric = c.Role is GridRole.Quantity or GridRole.Rate or GridRole.Entry or GridRole.TaxRate or GridRole.Amount;
+                        var required = (c.Mandatory && (c.Role != GridRole.Rate || type.RateRequired)) || c.Role is GridRole.Product or GridRole.Unit or GridRole.Quantity
+                            || c.Role is GridRole.Party or GridRole.Account;
+                        <th class="@(numeric ? "text-end" : "") text-nowrap" style="min-width:@(c.Role == GridRole.Number ? 42 : 100 * c.Width)px" title="@(c.ReadOnly ? "Read-only" : null)">
+                            @if (c.Role == GridRole.Product)
+                            {
+                                var prm = masters["ProductId"];
+                                await MasterLabel(c.Caption + (required ? " *" : ""), "product", prm.Module, prm.Controller, prm.Values);
+                            }
+                            else
+                            {
+                                @* The caption exactly as Transaction Settings names the column (no "%" added for percentage columns). *@
+                                @(c.Caption + (required && c.Role != GridRole.Number ? " *" : ""))
+                            }
+                        </th>
+                    }
+                    <th class="c-remove"><span class="visually-hidden">Remove</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < input.Lines.Count; i++)
+                {
+                    var l = input.Lines[i];
+                    <tr class="line" data-unit="@l.UnitId" data-tax="@l.TaxId">
+                        @{ await LineCells(l, i); }
+                        <td class="text-nowrap">
+                            @if (canLink)
+                            {
+                                <button type="button" class="btn btn-sm @(string.IsNullOrEmpty(l.LinkStatus) ? "btn-outline-primary" : "btn-primary") link-line" title="@(string.IsNullOrEmpty(l.LinkStatus) ? "Link this line" : $"Linked to {l.LinkStatus}")">@(string.IsNullOrEmpty(l.LinkStatus) ? "Link" : l.LinkStatus)</button>
+                            }
+                            <button type="button" class="btn btn-sm btn-outline-danger remove" aria-label="Remove line">&times;</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="add-line">+ Add line</button>
+        @if (canLink)
+        {
+            @* frm_salinv btn_link: lines from the pending documents of the enabled flows (frm_pending). *@
+            <button type="button" class="btn btn-sm btn-outline-primary" id="link-lines" title="Add lines from pending @string.Join(" / ", Model.LinkTabs.Select(t => t.Flow.Source.Title + "s"))">Link</button>
+        }
+    </div>
+
+    @* No bills on vouchers that never post to accounts (stock vouchers, orders, quotations, notes of goods). *@
+    @if (!type.StockOnly && !type.FinanceOff)
+    {
+    <section id="bills" class="mb-3" aria-labelledby="bills-title">
+        <h2 id="bills-title" class="h6 mb-1">Bill adjustment</h2>
+        <p class="small text-muted mb-2">Adjust this @type.Title.ToLowerInvariant() against open bills of the @type.PartyLabel.ToLowerInvariant(). Whatever is not adjusted becomes a new reference. Not applied when suspending.</p>
+        @if (ViewData.ModelState.TryGetValue("Input.Adjustments", out var ae) && ae.Errors.Count > 0)
+        {
+            <div class="alert alert-danger py-1 small" role="alert">@ae.Errors[0].ErrorMessage</div>
+        }
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-1" style="max-width:48rem">
+                <thead class="small"><tr><th>Bill</th><th>Date</th><th>Due</th><th class="text-end">Pending</th><th class="text-end">Adjust</th></tr></thead>
+                <tbody id="bill-rows"><tr><td colspan="5" class="small text-muted">Select the @type.PartyLabel.ToLowerInvariant() to see open bills.</td></tr></tbody>
+            </table>
+        </div>
+        <p class="small mb-0">New reference: <span id="new-reference" class="fw-semibold"></span></p>
+    </section>
+    }
+
+    <div class="row g-3">
+        <div class="col-md-7">
+            @if (footerInputs.Count > 0)
+            {
+                <section id="footer-inputs" aria-labelledby="footer-title">
+                    <h2 id="footer-title" class="h6 mb-2">Footer</h2>
+                    <div class="row g-2">
+                        @foreach (var fi in footerInputs)
+                        {
+                            var fv = input.Footer.TryGetValue(fi.Slot, out var ft) ? ft ?? "" : "";
+                            <div class="col-sm-6 col-lg-4">
+                                <label for="footer-@fi.Slot" class="form-label small mb-1">@fi.Label@(fi.Mandatory ? " *" : "")</label>
+                                <div class="input-group input-group-sm">
+                                    <input id="footer-@fi.Slot" name="Input.Footer[@fi.Slot]" value="@fv" class="form-control text-end footer-input @(fi.Mandatory ? "mandatory" : "")"
+                                           data-slot="@fi.Slot" inputmode="decimal" maxlength="20" disabled="@fi.ReadOnly" aria-describedby="footer-amount-@fi.Slot" />
+                                    <span class="input-group-text">@(string.Equals(fi.FormulaType, "Value", StringComparison.OrdinalIgnoreCase) ? "Value" : "%")</span>
+                                    <span class="input-group-text justify-content-end footer-amount" id="footer-amount-@fi.Slot" style="min-width:6.5rem" title="Amount"></span>
+                                </div>
+                                @Html.ValidationMessage($"Input.Footer[{fi.Slot}]", new { @class = "text-danger small" })
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+        <div class="col-md-5">
+            <table class="table table-sm mb-0" aria-label="Totals (preview)">
+                <tbody id="totals"></tbody>
+            </table>
+            @* Stock vouchers have no round-off box (txt_roff hidden); an automatic round-off still applies (shown in the totals). *@
+            @if (s.Value("froundoffauto") != "1" && !type.StockOnly)
+            {
+                <div class="d-flex align-items-center gap-2 mt-2">
+                    <label for="Input_RoundOff" class="form-label small mb-0">Round Off</label>
+                    <input id="Input_RoundOff" name="Input.RoundOff" value="@N(input.RoundOff)" class="form-control form-control-sm text-end" style="max-width:8rem" inputmode="decimal" placeholder="0.00" />
+                </div>
+                @Html.ValidationMessage("Input.RoundOff", new { @class = "text-danger small" })
+            }
+            <p class="small text-muted mb-0">Totals are a preview; the saved amounts are calculated on the server exactly as the desktop does.</p>
+        </div>
+    </div>
+</form>
+
+<template id="line-template">
+    <tr class="line" data-unit="0" data-tax="0">
+        @{ await LineCells(null, 0); }
+        <td class="text-nowrap">
+            @if (canLink)
+            {
+                <button type="button" class="btn btn-sm btn-outline-primary link-line" title="Link this line">Link</button>
+            }
+            <button type="button" class="btn btn-sm btn-outline-danger remove" aria-label="Remove line">&times;</button>
+        </td>
+    </tr>
+</template>
+
+@* frm_salinv StockCheck's message box, asked on Save / Update for each product short of stock (voucher-form.js): Yes / No,
+   or OK only for a user whose role blocks negative stock. *@
+<div class="modal fade" id="stock-dialog" tabindex="-1" aria-labelledby="stock-dialog-title" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h2 class="modal-title h6" id="stock-dialog-title">Manishee</h2>
+            </div>
+            <div class="modal-body"><p class="mb-0" id="stock-dialog-message"></p></div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-sm btn-primary" data-answer="yes">Yes</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-answer="no">No</button>
+                <button type="button" class="btn btn-sm btn-primary" data-answer="ok">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.SerialTracking)
+{
+    @* frm_Serialnotrack: a line's serial numbers. Stock in: one row per unit, typed (a serial, "ABC001,5" for five in
+       sequence, "A1,A2,A3", or lines pasted) with an alias. Stock out: picked from the serials in stock on the line's product
+       and warehouse (frm_serialnotracking), or typed. *@
+    <div class="modal fade" id="serial-dialog" tabindex="-1" aria-labelledby="serial-dialog-title" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h2 class="modal-title h6" id="serial-dialog-title">Serial Number Tracking</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex flex-wrap gap-3 small mb-2">
+                        <span>Product: <strong id="serial-product"></strong></span>
+                        <span>Quantity: <strong id="serial-qty"></strong></span>
+                        <span>No of items: <strong id="serial-items">0</strong></span>
+                    </div>
+                    <div class="row g-2 align-items-end mb-2">
+                        <div class="col-sm-6">
+                            <label for="serial-entry" class="form-label small mb-1">Serial No</label>
+                            <textarea id="serial-entry" rows="1" class="form-control form-control-sm" autocomplete="off"
+                                      placeholder="Type and press Enter"></textarea>
+                        </div>
+                        <div class="col-sm-4 serial-in-only">
+                            <label for="serial-alias" class="form-label small mb-1">Alias No</label>
+                            <input id="serial-alias" class="form-control form-control-sm" maxlength="200" autocomplete="off" />
+                        </div>
+                        <div class="col-sm-4 serial-out-only">
+                            <label for="serial-filter" class="form-label small mb-1">Search</label>
+                            <input id="serial-filter" class="form-control form-control-sm" autocomplete="off" placeholder="Filter the list" />
+                        </div>
+                        <div class="col-sm-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary w-100" id="serial-add">Add</button>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-2 serial-in-only">One serial, <code>ABC001,5</code> for five in sequence, <code>A1,A2,A3</code>, or several lines pasted at once.</p>
+                    <p class="small text-muted mb-2 serial-out-only">Tick the serial numbers to issue, or type one and press Enter.</p>
+                    <div class="alert alert-danger py-1 small d-none" role="alert" id="serial-error"></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0" aria-label="Serial numbers">
+                            <thead class="table-light small" id="serial-head"></thead>
+                            <tbody id="serial-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-outline-danger me-auto" id="serial-clear">Clear All</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="serial-ok">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (canLink)
+{
+    @* frm_pending: the open lines of the documents this voucher links to, one tab per enabled flow. Ticked lines fill the
+       voucher's lines (a line already holding a product and quantity is only linked to the one chosen). *@
+    <div class="modal fade" id="link-dialog" tabindex="-1" aria-labelledby="link-dialog-title" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h2 class="modal-title h6" id="link-dialog-title">Link</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+                </div>
+                <div class="modal-body">
+                    @if (Model.LinkTabs.Count > 1)
+                    {
+                        <ul class="nav nav-tabs mb-2" role="tablist" id="link-tabs">
+                            @foreach (var t in Model.LinkTabs)
+                            {
+                                <li class="nav-item" role="presentation">
+                                    <button type="button" class="nav-link" role="tab" data-flow="@t.Flow.Id" aria-selected="false">@t.Flow.Source.Title</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    <p class="small mb-2" id="link-mode"></p>
+                    <div class="row g-2 align-items-end mb-2">
+                        <div class="col-sm-4">
+                            <label for="link-filter" class="form-label small mb-1">Search</label>
+                            <input id="link-filter" class="form-control form-control-sm" autocomplete="off" placeholder="Document no or product" />
+                        </div>
+                    </div>
+                    <div class="alert alert-warning py-1 small d-none" role="alert" id="link-error"></div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0" aria-label="Pending lines">
+                            <thead class="table-light small">
+                                <tr>
+                                    <th style="width:2rem"><input type="checkbox" class="form-check-input" id="link-all" aria-label="Select all" /></th>
+                                    <th>Link</th><th>Date</th><th>Due Date</th><th>Product</th><th class="text-end">Pending Qty</th>
+                                    <th>@type.PartyLabel</th><th>Cost Center</th><th>Warehouse</th>
+                                </tr>
+                            </thead>
+                            <tbody id="link-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-outline-danger me-auto d-none" id="link-remove">Remove link</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-primary" id="link-ok">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<script id="voucher-calc" type="application/json">@Html.Raw(JsonSerializer.Serialize(calc))</script>
+<script src="~/js/voucher-form.js" asp-append-version="true"></script>

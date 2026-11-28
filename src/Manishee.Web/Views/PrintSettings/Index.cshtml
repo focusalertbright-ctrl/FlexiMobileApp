@@ -1,0 +1,299 @@
+@model Manishee.Web.Controllers.PrintSettingsViewModel
+@{
+    // frm_reportsettings: Voucher Type and New/Old name, the setting groups, and the Body / Footer / Custom grids.
+    var s = Model.State;
+    // (header, editor, column read-only in the Designer, hidden): editor "" = text, else the combo's items joined by '|'.
+    (string Header, string Items, bool ReadOnly, bool Hidden)[] body =
+    [
+        ("SNo", "", true, true), ("Field Name", "", true, false), ("DBname", "", true, false), ("Decimal", "", false, false),
+        ("Formula", "", false, false), ("Index", "", false, false), ("Width", "", false, false), ("Total", "Yes|No", true, false),
+        ("Column Heading", "Normal|Bold", false, false), ("Row Heading", "Normal|Bold", false, false),
+        ("Column Text Align", "Left|Center|Right", false, false), ("Row Text Align", "Left|Center|Right", false, false),
+        ("Previous Column", "Normal|Under Previous Column", false, false), ("Capcha", "", false, false),
+        ("Total Formula", "", true, false), ("Sign", "+|-|No", true, false)
+    ];
+    (string Header, string Items, bool ReadOnly, bool Hidden)[] footer =
+    [
+        ("SNo", "", true, true), ("Field Name", "", true, false), ("DBname", "", true, false), ("Decimal", "", false, false),
+        ("Formula", "", false, false), ("Index", "", false, false), ("Column Heading", "Normal|Bold", false, false),
+        ("Row Heading", "Normal|Bold", false, false), ("Column Text Align", "Left|Center|Right", false, false),
+        ("Row Text Align", "Left|Center|Right", false, false), ("Capcha", "", false, false), ("Sign", "+|-|No", false, false)
+    ];
+    (string Header, string Items, bool ReadOnly, bool Hidden)[] custom =
+    [
+        ("SNo", "", true, false), ("Field", "", true, true), ("Field Name", "", true, false), ("Capcha Name", "", false, false), ("Index", "", false, false)
+    ];
+    // frm_reportsettings_Load: the Capcha column is shown 4th in both grids.
+    int[] bodyOrder = [0, 1, 2, 13, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15];
+    int[] footerOrder = [0, 1, 2, 10, 3, 4, 5, 6, 7, 8, 9, 11];
+    int[] customOrder = [0, 1, 2, 3, 4];
+    string Checked(bool on) => on ? "checked" : "";
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("PrintSettings")" />Print Settings</h1>
+    <div class="d-flex gap-2">
+        @if (s is not null) { <button type="submit" form="ps-form" class="btn btn-primary">Save</button> }
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+@* Choosing the voucher type lists its designs; choosing or typing a name loads it (cmb_filename_Leave). *@
+<form method="get" asp-action="Index" id="ps-choose" class="row g-3 align-items-end mb-3 compact-form">
+    <div class="col-md-4 col-lg-3">
+        <label for="ps-type" class="form-label">Voucher Type</label>
+        <select id="ps-type" name="type" class="form-select" onchange="this.form.file.value = ''; this.form.requestSubmit()">
+            <option value="0">-- Select --</option>
+            @foreach (var v in Model.VoucherTypes)
+            {
+                <option value="@v.Id" selected="@(v.Id == Model.VoucherType)">@v.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-4 col-lg-3">
+        <label for="ps-file" class="form-label">New/Old</label>
+        <input id="ps-file" name="file" value="@Model.FileName" list="ps-files" maxlength="100" class="form-control" placeholder="Layout name" disabled="@(Model.VoucherType <= 0)" />
+        <datalist id="ps-files">
+            @foreach (var f in Model.FileNames) { <option value="@f"></option> }
+        </datalist>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-primary" disabled="@(Model.VoucherType <= 0)">Load</button>
+    </div>
+</form>
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+@if (s is null)
+{
+    <p class="text-muted">Choose the voucher type, then a layout designed here or a new name. The layout is built from the voucher type's "Default" print layout.</p>
+}
+else
+{
+    <form method="post" asp-action="Index" id="ps-form">
+        <input type="hidden" name="State.VoucherType" value="@s.VoucherType" />
+        <input type="hidden" name="State.FileName" value="@s.FileName" />
+        <input type="hidden" name="grids" id="ps-grids" value="" />
+        <p class="small text-muted mb-2">@(s.Id > 0 ? $"Editing the saved layout \"{s.FileName}\"." : $"New layout \"{s.FileName}\".")</p>
+
+        <div class="row g-3 mb-3 compact-form">
+            @{
+                (string Title, string Name, bool On, string Yes, string No)[] groups =
+                [
+                    ("Header Settings", "HeaderInBody", s.HeaderInBody, "Body", "Header"),
+                    ("Shipto Settings", "ShipTo", s.ShipTo, "Yes", "No"),
+                    ("Company logo", "Logo", s.Logo, "Logo Yes", "Logo No"),
+                    ("HSN Summary Settings", "Hsn", s.Hsn, "Yes", "No"),
+                    ("Bank Settings", "Bank", s.Bank, "Yes", "No")
+                ];
+            }
+            @foreach (var g in groups)
+            {
+                <fieldset class="col-sm-6 col-lg-3">
+                    <legend class="form-label fs-6 mb-1">@g.Title</legend>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" id="ps-@g.Name-y" name="State.@g.Name" value="true" @Checked(g.On) />
+                        <label class="form-check-label" for="ps-@g.Name-y">@g.Yes</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" id="ps-@g.Name-n" name="State.@g.Name" value="false" @Checked(!g.On) />
+                        <label class="form-check-label" for="ps-@g.Name-n">@g.No</label>
+                    </div>
+                </fieldset>
+            }
+            @* grp_date is hidden for Sales Invoice; its choice is still saved. *@
+            <fieldset class="col-sm-6 col-lg-3" hidden="@(s.VoucherType == 3000)">
+                <legend class="form-label fs-6 mb-1">Footer Settings</legend>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" id="ps-fvd-y" name="State.FooterVoucherDate" value="true" @Checked(s.FooterVoucherDate) />
+                    <label class="form-check-label" for="ps-fvd-y">Voucher/Date Yes</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" id="ps-fvd-n" name="State.FooterVoucherDate" value="false" @Checked(!s.FooterVoucherDate) />
+                    <label class="form-check-label" for="ps-fvd-n">Voucher/Date No</label>
+                </div>
+            </fieldset>
+            <fieldset class="col-sm-12 col-lg-6">
+                <legend class="form-label fs-6 mb-1">Print Heading Settings</legend>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="form-check form-check-inline mb-0">
+                        <input class="form-check-input" type="radio" id="ps-phd-y" name="State.Heading" value="true" @Checked(s.Heading) />
+                        <label class="form-check-label" for="ps-phd-y">Heading Yes</label>
+                    </div>
+                    <div class="form-check form-check-inline mb-0">
+                        <input class="form-check-input" type="radio" id="ps-phd-n" name="State.Heading" value="false" @Checked(!s.Heading) />
+                        <label class="form-check-label" for="ps-phd-n">Heading No</label>
+                    </div>
+                    <label for="ps-heading" class="visually-hidden">Heading</label>
+                    <input id="ps-heading" name="State.HeadingText" value="@s.HeadingText" placeholder="Heading" class="form-control form-control-sm" style="max-width: 18rem" />
+                </div>
+            </fieldset>
+            <fieldset class="col-sm-12 col-lg-6">
+                <legend class="form-label fs-6 mb-1">Voucher Settings</legend>
+                <div class="row g-2">
+                    <div class="col-sm-6">
+                        <label for="ps-docno" class="form-label small mb-0">Voucher Name</label>
+                        <input id="ps-docno" name="State.DocName" value="@s.DocName" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="ps-docformula" class="form-label small mb-0">Voucher Formula</label>
+                        <input id="ps-docformula" name="State.DocFormula" value="@s.DocFormula" class="form-control form-control-sm" />
+                    </div>
+                </div>
+            </fieldset>
+            <div class="col-12 d-flex flex-wrap gap-4">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="ps-newold" name="State.NewMode" value="true" @Checked(s.NewMode) />
+                    <label class="form-check-label" for="ps-newold">New (edit the body and footer grids)</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="ps-active" name="State.Active" value="true" @Checked(s.Active) />
+                    <label class="form-check-label" for="ps-active">Active</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="ps-default" name="State.SetDefault" value="true" @Checked(s.SetDefault) />
+                    <label class="form-check-label" for="ps-default">Set Default</label>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#ps-tab-body" type="button" role="tab">Body</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ps-tab-footer" type="button" role="tab">Footer</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#ps-tab-custom" type="button" role="tab">Custom</button></li>
+    </ul>
+    <div class="tab-content border border-top-0 p-2 mb-3">
+        @foreach (var (id, grid, cols, order, movable) in new[]
+        {
+            ("body", s.Body, body, bodyOrder, true), ("footer", s.Footer, footer, footerOrder, true), ("custom", s.Custom, custom, customOrder, false)
+        })
+        {
+            <div class="tab-pane fade @(id == "body" ? "show active" : null)" id="ps-tab-@id" role="tabpanel">
+                @if (movable)
+                {
+                    <div class="d-flex gap-2 mb-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary ps-move" data-grid="@id" data-dir="-1">Up</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary ps-move" data-grid="@id" data-dir="1">Down</button>
+                        <span class="small text-muted align-self-center">Click a row, then Up / Down.</span>
+                    </div>
+                }
+                <div class="table-responsive ti-grid">
+                    <table class="table table-sm table-bordered align-middle mb-0 ps-grid" id="ps-grid-@id" data-grid="@id" data-columns="@cols.Length" data-locked="@(movable ? "newold" : "")">
+                        <thead class="table-light">
+                            <tr>
+                                @foreach (var c in order.Where(c => !cols[c].Hidden))
+                                {
+                                    <th scope="col" class="text-nowrap">@cols[c].Header</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var r = 0; r < grid.Rows.Count; r++)
+                            {
+                                var values = grid.Rows[r];
+                                var ro = r < grid.ReadOnly.Count ? grid.ReadOnly[r] : [];
+                                <tr data-row="@r">
+                                    @foreach (var c in order)
+                                    {
+                                        var col = cols[c];
+                                        var value = c < values.Length ? values[c] : null;
+                                        var readOnly = (c < ro.Length ? ro[c] : null) ?? col.ReadOnly;
+                                        <td data-col="@c" data-null="@(value is null ? "1" : null)" hidden="@col.Hidden">
+                                            @if (readOnly || col.Hidden)
+                                            {
+                                                <span class="ps-ro text-nowrap" data-ro="1">@value</span>
+                                            }
+                                            else if (col.Items.Length > 0)
+                                            {
+                                                <select class="form-select form-select-sm ps-cell" aria-label="@col.Header">
+                                                    <option value="" selected="@(string.IsNullOrEmpty(value))"></option>
+                                                    @foreach (var item in col.Items.Split('|'))
+                                                    {
+                                                        <option selected="@(item == value)">@item</option>
+                                                    }
+                                                </select>
+                                            }
+                                            else
+                                            {
+                                                <input class="form-control form-control-sm ps-cell" value="@value" aria-label="@col.Header" />
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById("ps-form");
+            if (!form) return;
+            const newold = document.getElementById("ps-newold");
+
+            // btn_newold: the body and footer grids can be edited only in New mode.
+            const lock = () => document.querySelectorAll("table[data-locked=newold] .ps-cell, .ps-move").forEach(e => e.disabled = !newold.checked);
+            newold.addEventListener("change", lock);
+            lock();
+
+            // A cell that was empty on load stays "empty" (null) unless typed into, as on the desktop.
+            document.querySelectorAll(".ps-cell").forEach(e => e.addEventListener("input", () => e.closest("td").removeAttribute("data-null")));
+
+            // Clicking a row selects it; Up / Down swap its values with the row above / below (SNo stays).
+            document.querySelectorAll(".ps-grid tbody").forEach(tbody => tbody.addEventListener("click", e => {
+                const tr = e.target.closest("tr");
+                if (!tr) return;
+                tbody.querySelectorAll("tr.table-primary").forEach(r => r.classList.remove("table-primary"));
+                tr.classList.add("table-primary");
+            }));
+            document.querySelectorAll(".ps-move").forEach(b => b.addEventListener("click", () => {
+                const tbody = document.querySelector(`#ps-grid-${b.dataset.grid} tbody`);
+                const tr = tbody.querySelector("tr.table-primary");
+                if (!tr) return;
+                const other = +b.dataset.dir < 0 ? tr.previousElementSibling : tr.nextElementSibling;
+                if (!other) return;
+                // Swap every cell but SNo (column 0), with its read-only state; moved inputs and selects keep their values.
+                [...tr.children].forEach(td => {
+                    if (td.dataset.col === "0") return;
+                    const peer = other.querySelector(`td[data-col="${td.dataset.col}"]`);
+                    const keep = [...td.childNodes], keepNull = td.dataset.null;
+                    td.replaceChildren(...peer.childNodes);
+                    peer.replaceChildren(...keep);
+                    setNull(td, peer.dataset.null); setNull(peer, keepNull);
+                });
+                tr.classList.remove("table-primary");
+                other.classList.add("table-primary");
+                other.scrollIntoView({ block: "nearest" });
+            }));
+            function setNull(td, v) { if (v) td.dataset.null = v; else td.removeAttribute("data-null"); }
+
+            // Save posts each grid's rows in order (values by column; null for cells never filled) and read-only states.
+            form.addEventListener("submit", () => {
+                const grids = {};
+                document.querySelectorAll(".ps-grid").forEach(t => {
+                    const n = +t.dataset.columns, rows = [], ro = [];
+                    t.querySelectorAll("tbody tr").forEach(tr => {
+                        const values = new Array(n).fill(null), flags = new Array(n).fill(null);
+                        tr.querySelectorAll("td[data-col]").forEach(td => {
+                            const c = +td.dataset.col, e = td.querySelector(".ps-cell");
+                            flags[c] = !e;
+                            if (td.dataset.null === "1" && (!e || e.value === "")) return;
+                            values[c] = e ? e.value : td.querySelector("[data-ro]").textContent;
+                        });
+                        rows.push(values); ro.push(flags);
+                    });
+                    const key = t.dataset.grid[0].toUpperCase() + t.dataset.grid.slice(1);
+                    grids[key] = { Rows: rows, ReadOnly: ro };
+                });
+                document.getElementById("ps-grids").value = JSON.stringify(grids);
+                document.querySelectorAll("button[form=ps-form]").forEach(b => { b.disabled = true; b.textContent = "Saving..."; });
+            });
+        })();
+    </script>
+}

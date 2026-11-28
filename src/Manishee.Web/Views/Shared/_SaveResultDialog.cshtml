@@ -1,0 +1,48 @@
+@using Manishee.Web.Controllers
+@* After saving a voucher with the E_Way Bill / E-Invoice tabs on (VoucherController.SaveAsync, TempData "SaveResult"): one
+   message box with "Saved / Updated / Suspended Successfully: …" first, then each IRN / e-way bill request (generated,
+   cancelled, or failed with the GSP's reason), so a failed request is not taken for a voucher that was not saved. *@
+@{
+    var lines = TempData["SaveResult"] is string json
+        ? System.Text.Json.JsonSerializer.Deserialize<List<SaveResultLine>>(json) ?? []
+        : [];
+    var link = TempData["SuccessLink"] as string;
+}
+@if (lines.Count > 0)
+{
+    var failed = lines.Any(l => !l.Ok);
+    <div class="modal fade" id="save-result-dialog" tabindex="-1" aria-labelledby="save-result-title" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h2 class="modal-title h6 @(failed ? "text-danger" : "text-success")" id="save-result-title">Manishee</h2>
+                </div>
+                <div class="modal-body">
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var l in lines)
+                        {
+                            <li class="d-flex gap-2 mb-2 @(l.Ok ? "" : "text-danger")">
+                                <span aria-hidden="true" class="fw-bold @(l.Ok ? "text-success" : "")">@(l.Ok ? "✓" : "✗")</span>
+                                <span style="white-space:pre-line">@l.Text</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+                <div class="modal-footer py-2">
+                    @if (link is not null && Url.IsLocalUrl(link))
+                    {
+                        <a href="@link" class="btn btn-sm btn-outline-secondary">View / print</a>
+                    }
+                    <button type="button" class="btn btn-sm btn-primary" data-bs-dismiss="modal">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const dialog = document.getElementById("save-result-dialog");
+            dialog.addEventListener("shown.bs.modal", () => dialog.querySelector("[data-bs-dismiss]").focus(), { once: true });
+            bootstrap.Modal.getOrCreateInstance(dialog).show();
+        });
+    </script>
+}

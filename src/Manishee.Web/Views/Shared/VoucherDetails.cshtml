@@ -1,0 +1,232 @@
+@model Manishee.Services.Vouchers.VoucherView
+@using Manishee.Domain.Vouchers
+@using Manishee.Web.Infrastructure
+@{
+    ViewData["WideLayout"] = true;  // full screen width, as the register and entry form
+    var h = Model.Header;
+    var s = Model.Settings;
+    var type = Model.Type;
+    var rights = ViewData["Rights"] as Manishee.Services.Vouchers.VoucherRights;
+    // Attachment tab: thumbnails of the visible slots that hold a picture (click to open full size).
+    var storedSlots = ViewData["Attachments"] as IReadOnlyList<int> ?? [];
+    var pictures = s.Attachments.Where(a => a.Visible && storedSlots.Contains(a.Slot)).ToList();
+    var party = type.PartyIsDebit ? h.DebitAccount : h.CreditAccount;
+    var account = type.PartyIsDebit ? h.CreditAccount : h.DebitAccount;
+    string D(DateTime? d) => d is { } x && x.Year > 1900 ? x.ToString("dd-MM-yyyy") : "";
+    var fields = new List<(string Label, string Value)>();
+    void Add(string label, string value, bool show = true) { if (show && !string.IsNullOrWhiteSpace(value)) fields.Add((label, value)); }
+    // As the form shows them (frm_salinv): a party / account / cost center / warehouse set per line ("Body") is the first
+    // line's here; a hidden cost center / warehouse is not shown.
+    var hs = s.Header;
+    // Journal, contra, opening balance: the form has only the number, date and narration above the account lines.
+    var journal = type.Kind == VoucherKind.Journal;
+    if (journal)
+    {
+        Add(type.OrderNoLabel, h.CustomerOrderNo);
+    }
+    else
+    {
+    Add(hs.PartyMode == AccountFieldMode.Body ? type.PartyLabel + " (first line)" : type.PartyLabel, party);
+    Add(hs.AccountMode == AccountFieldMode.Body ? type.AccountLabel + " (first line)" : type.AccountLabel, account);
+    Add("Ship To", h.ShipTo);
+    Add("Place of Supply", h.PlaceOfSupply);
+    Add("Due Date", D(h.DueDate));
+    Add("Payment Terms", h.PaymentTerms);
+    Add("Cost Center", h.CostCenter, hs.CostCenterMode != PlaceFieldMode.Hidden);
+    Add("Warehouse", h.Warehouse, hs.WarehouseMode != PlaceFieldMode.Hidden);
+    Add("Price Book", h.PriceBook);
+    // Always shown in the view (the settings only decide whether the form asks for it).
+    Add("Currency", h.Currency + (h.ExchangeRate is not 0 and not 1 ? $" @ {h.ExchangeRate}" : ""));
+    Add(type.OrderNoLabel, h.CustomerOrderNo);
+    Add(type.OrderNoLabel.Replace(" No", "") + " Date", h.CustomerOrderNo.Length > 0 ? D(h.CustomerOrderDate) : "");
+    Add("Update Stock", h.UpdateStock ? "Yes" : "No", hs.UpdateStockVisible && !type.StockOff);
+    Add("Make Receipt", h.MakeReceipt ? "Yes" : "No", hs.MakeReceiptVisible);
+    }
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 voucher-details-bar">
+    <div>
+        <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="type.Controller" />@type.Title @h.Number</h1>
+        <div class="text-muted">@D(h.Date) · <partial name="_VoucherStatus" model="h.Status" /></div>
+    </div>
+    <nav class="d-flex flex-wrap align-items-center gap-2" aria-label="Voucher navigation">
+        @if (Model.PreviousId is { } prev) { <a class="btn btn-sm btn-outline-secondary" asp-action="Details" asp-route-id="@prev">&larr; Previous</a> }
+        @if (Model.NextId is { } next) { <a class="btn btn-sm btn-outline-secondary" asp-action="Details" asp-route-id="@next">Next &rarr;</a> }
+        @if (ViewData["ReturnUrl"] is string back)
+        {
+            @* Opened from a report row: back to that report. *@
+            <a class="btn btn-sm btn-outline-primary btn-with-icon" href="@back">@Html.Raw(ToolbarIcons.Back)Back to report</a>
+        }
+        <a class="btn btn-sm btn-outline-primary btn-with-icon" asp-action="Index">@Html.Raw(ToolbarIcons.List)Register</a>
+        @* Print (frm_printsettings_choose): layout, and Printer / WhatsApp / Email. A layout with copy labels (CopyType) prints
+           Original, Duplicate and Triplicate together in one PDF. *@
+        @if (ViewData["PrintChoice"] is Manishee.Web.Controllers.VoucherPrintChoice printChoice)
+        {
+            <partial name="_VoucherPrintChoice" model="printChoice" view-data='@(new ViewDataDictionary(ViewData) { ["Small"] = true })' />
+        }
+        @* Barcode (frm_salinv btn_barcode): the voucher's product labels; the "print" right, as on the desktop. *@
+        @if (rights?.Print == true)
+        {
+            <a class="btn btn-sm btn-outline-secondary" asp-action="Barcode" asp-route-id="@h.Id" target="_blank" rel="noopener" title="Print product labels (Admin › Barcode Settings)">Barcode</a>
+        }
+        @if (rights?.Edit == true && h.Status != VoucherStatus.Import)
+        {
+            <a class="btn btn-sm btn-primary btn-with-icon" asp-action="Edit" asp-route-id="@h.Id" asp-route-returnUrl="@(ViewData["ReturnUrl"] as string)">@Html.Raw(RowIcons.Edit)Edit</a>
+        }
+        @if (rights?.Delete == true)
+        {
+            <a class="btn btn-sm btn-outline-danger btn-with-icon" asp-action="Delete" asp-route-id="@h.Id" asp-route-returnUrl="@(ViewData["ReturnUrl"] as string)">@Html.Raw(RowIcons.Delete)Delete</a>
+        }
+    </nav>
+</div>
+
+@if (Model.TotalsMatch == false)
+{
+    <div class="alert alert-warning" role="alert">
+        The stored net amount (@Model.Money(Model.Net)) does not equal the line totals plus footer and round-off
+        (@Model.Money(Model.LinesNet + Model.RoundOff)). The voucher may have been changed outside Manishee.
+    </div>
+}
+@if (h.Status == VoucherStatus.Import)
+{
+    <div class="alert alert-info" role="alert">Imported voucher: not yet totalled or posted.</div>
+}
+
+<dl class="row small mb-3">
+    @foreach (var (label, value) in fields)
+    {
+        <dt class="col-5 col-md-2 text-muted fw-normal">@label</dt>
+        <dd class="col-7 col-md-4 mb-1">@value</dd>
+    }
+</dl>
+
+<div class="table-responsive mb-3">
+    <table class="table table-sm table-bordered align-middle voucher-detail-lines">
+        <thead class="table-light">
+            <tr>
+                @foreach (var c in Model.Columns)
+                {
+                    <th class="small">@c.Caption</th>
+                }
+                @if (!journal) { <th class="small text-end">Net</th> }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var line in Model.Lines)
+            {
+                <tr>
+                    @foreach (var cell in line.Cells)
+                    {
+                        <td class="@(cell.Numeric ? "text-end text-nowrap" : "")">
+                            <span class="cell-text">@cell.Text</span>
+                            @if (cell.Amount is not null)
+                            {
+                                <div class="small text-muted">@cell.Amount</div>
+                            }
+                        </td>
+                    }
+                    @if (!journal) { <td class="text-end text-nowrap fw-semibold">@Model.Money(line.Net)</td> }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        @if (Model.CustomFields.Count > 0)
+        {
+            <h2 class="h6">Other details</h2>
+            <dl class="row small">
+                @foreach (var (label, value) in Model.CustomFields)
+                {
+                    <dt class="col-5 text-muted fw-normal">@label</dt>
+                    <dd class="col-7 mb-1" style="white-space:pre-line">@value</dd>
+                }
+            </dl>
+        }
+        @* E_Way Bill / E-Invoice / Export (fl_ewaybill / fl_einvoice / fl_eexport) as saved. *@
+        @if (ViewData["EDocState"] is Manishee.Domain.Gst.VoucherEDocState eds && ViewData["EDoc"] is Manishee.Domain.Gst.VoucherEDocInput ed)
+        {
+            var edItems = new List<(string, string?)>();
+            if (eds.EInvoice) edItems.AddRange([("IRN", ed.Irn), ("Ack No", ed.AckNo), ("Ack Date", string.IsNullOrWhiteSpace(ed.Irn) ? null : ed.AckDate),
+                ("Transaction Type", Manishee.Domain.Gst.EDocOptions.EInvoiceTransactionTypes[Manishee.Domain.Gst.EDocOptions.Valid(ed.TransactionType, Manishee.Domain.Gst.EDocOptions.EInvoiceTransactionTypes)])]);
+            if (eds.EWayBill) edItems.AddRange([("E-Way Bill No", ed.EwbNo), ("EWB Valid upto", ed.EwbValidUpto), ("Vehicle Number", ed.VehicleNo),
+                ("Transport Mode", ed.TransportMode > 0 ? Manishee.Domain.Gst.EDocOptions.TransportModes[Manishee.Domain.Gst.EDocOptions.Valid(ed.TransportMode, Manishee.Domain.Gst.EDocOptions.TransportModes)] : null),
+                ("Distance (KM)", ed.Distance > 0 ? ed.Distance.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)]);
+            if (eds.Export) edItems.AddRange([("Export Type", Manishee.Domain.Gst.EDocOptions.ExportTypes[Manishee.Domain.Gst.EDocOptions.Valid(ed.ExportType, Manishee.Domain.Gst.EDocOptions.ExportTypes)]),
+                ("Port Code", ed.PortCode), ("Shipping Bill No", ed.ShippingBillNo), ("Port of Loading", ed.PortOfLoading), ("Destination", ed.Destination)]);
+            var shownItems = edItems.Where(x => !string.IsNullOrWhiteSpace(x.Item2)).ToList();
+            if (shownItems.Count > 0)
+            {
+                <h2 class="h6">E-Way Bill / E-Invoice / Export</h2>
+                <dl class="row small" id="voucher-edoc">
+                    @foreach (var (label, value) in shownItems)
+                    {
+                        <dt class="col-sm-4 fw-normal text-muted">@label</dt><dd class="col-sm-8 text-break">@value</dd>
+                    }
+                </dl>
+            }
+        }
+        @if (Model.OtherFooter.Count > 0)
+        {
+            <h2 class="h6">Footer</h2>
+            <dl class="row small" id="voucher-footer">
+                @foreach (var fl in Model.OtherFooter)
+                {
+                    <dt class="col-5 text-muted fw-normal">@fl.Label</dt>
+                    <dd class="col-7 mb-1">@fl.Input.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)@(fl.IsPercent ? "%" : "")@(Math.Abs(fl.Amount) >= 0.005 && !(fl.IsPercent == false && fl.Amount == fl.Input) ? $" = {Model.Money(fl.Amount)}" : "")</dd>
+                }
+            </dl>
+        }
+        @if (pictures.Count > 0)
+        {
+            <h2 class="h6">Attachments</h2>
+            <div class="row g-2 mb-3" id="voucher-attachments">
+                @foreach (var a in pictures)
+                {
+                    var src = Url.Action("Attachment", type.Controller, new { id = h.Id, slot = a.Slot });
+                    <div class="col-6 col-lg-4">
+                        <div class="small text-muted mb-1">@a.Label</div>
+                        <div class="attachment-box mb-1">
+                            <a href="@src" target="_blank" rel="noopener" title="Open full size (zoom)"><img src="@src" alt="@a.Label" loading="lazy" /></a>
+                        </div>
+                        <a class="small" href="@Url.Action("Attachment", type.Controller, new { id = h.Id, slot = a.Slot, download = true })" data-download>Download</a>
+                    </div>
+                }
+            </div>
+        }
+        <p class="small text-muted mb-0">
+            Created @D(h.CreatedOn)@(h.CreatedBy.Length > 0 ? $" by {h.CreatedBy}" : "")@(h.LastEditedOn is { } e && e.Year > 1900 ? $" · last edited {D(e)}" : "")
+        </p>
+    </div>
+    <div class="col-md-5 offset-md-1">
+        <table class="table table-sm mb-0" aria-label="Totals">
+            <tbody>
+                @foreach (var a in Model.Breakdown)
+                {
+                    <tr><th class="fw-normal">@a.Label</th><td class="text-end">@Model.Money(a.Amount)</td></tr>
+                }
+                @foreach (var a in Model.FooterCharges)
+                {
+                    <tr><th class="fw-normal">@a.Label@(a.Percent is { } p && p != 0 ? $" ({p:0.##}%)" : "")</th><td class="text-end">@Model.Money(a.Amount)</td></tr>
+                }
+                @if (Math.Abs(Model.RoundOff) >= 0.005)
+                {
+                    <tr><th class="fw-normal">Round Off</th><td class="text-end">@Model.Money(Model.RoundOff)</td></tr>
+                }
+                @if (journal)
+                {
+                    <tr><th class="fw-normal">Total Debit</th><td class="text-end fw-bold">@Model.Money(Model.JournalDebit)</td></tr>
+                    <tr><th class="fw-normal">Total Credit</th><td class="text-end fw-bold">@Model.Money(Model.JournalCredit)</td></tr>
+                }
+                else
+                {
+                <tr class="table-light"><th>Net Amount</th><td class="text-end fw-bold">@(h.CurrencyLabel.Length > 0 ? h.CurrencyLabel + " " : "")@Model.Money(Model.Net)</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<partial name="_VoucherErrorDialog" />

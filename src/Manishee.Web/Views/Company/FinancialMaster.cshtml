@@ -1,0 +1,91 @@
+@model Manishee.Web.Controllers.FinancialMasterViewModel
+@using Manishee.Domain.Companies
+@{
+    // frm_financesearch: the financial years (name, year, start, end, status, created on); Add / Edit open frm_financialyear,
+    // where the start date decides the end, the name and the year code.
+    string D(DateTime? d) => d is { Year: > 1900 } x ? x.ToString("dd/MM/yyyy") : "";
+    var error = ViewData.ModelState.TryGetValue("Start", out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("FinancialMaster")" />Financial Master</h1>
+    <div class="d-flex gap-2">
+        <a asp-action="Index" asp-route-add="true" class="btn btn-primary">Add</a>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+@if (Model.Editing)
+{
+    <form method="post" asp-action="Index" class="card card-body mb-3 compact-form" style="max-width:40rem" autocomplete="off">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <h2 class="h6">@(Model.Id > 0 ? "Edit financial year" : "New financial year")</h2>
+        <input type="hidden" name="id" value="@Model.Id" />
+        <div class="row g-2">
+            <div class="col-sm-6">
+                <label for="fy-start" class="form-label small mb-1">From *</label>
+                <input id="fy-start" name="start" type="date" value="@Model.Start.ToString("yyyy-MM-dd")" class="form-control form-control-sm mandatory@(error is null ? "" : " is-invalid")" required />
+                @if (error is not null) { <div class="invalid-feedback">@error</div> }
+            </div>
+            <div class="col-sm-6">
+                <label for="fy-end" class="form-label small mb-1">To</label>
+                <input id="fy-end" type="date" value="@FinancialYearNaming.End(Model.Start).ToString("yyyy-MM-dd")" class="form-control form-control-sm" readonly tabindex="-1" />
+            </div>
+            <div class="col-sm-8">
+                <label for="fy-name" class="form-label small mb-1">Financial Year Name</label>
+                <input id="fy-name" value="@FinancialYearNaming.Name(Model.Start)" class="form-control form-control-sm" readonly tabindex="-1" />
+            </div>
+            <div class="col-sm-4">
+                <label for="fy-code" class="form-label small mb-1">Financial Year</label>
+                <input id="fy-code" value="@FinancialYearNaming.Code(Model.Start)" class="form-control form-control-sm" readonly tabindex="-1" />
+            </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-primary btn-sm">@(Model.Id > 0 ? "Update" : "Save")</button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Cancel</a>
+        </div>
+    </form>
+    <script>
+        // dt_frmdt_Leave (addmonths): To = From + 12 months - 1 day; name "(dd/MM/yyyy) - (dd/MM/yyyy)"; code = the From year.
+        (function () {
+            const start = document.getElementById("fy-start");
+            const p = n => String(n).padStart(2, "0");
+            const iso = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+            const dmy = d => `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+            start.addEventListener("change", () => {
+                if (!start.value) return;
+                const s = new Date(start.value + "T00:00:00"), e = new Date(s);
+                e.setMonth(e.getMonth() + 12); e.setDate(e.getDate() - 1);
+                document.getElementById("fy-end").value = iso(e);
+                document.getElementById("fy-name").value = `(${dmy(s)}) - (${dmy(e)})`;
+                document.getElementById("fy-code").value = String(s.getFullYear());
+            });
+        })();
+    </script>
+}
+
+<form method="get" asp-action="Index" class="d-flex gap-2 mb-2" style="max-width:28rem" role="search">
+    <input name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Search name or year" aria-label="Search financial years" />
+    <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
+</form>
+<div class="table-responsive">
+    <table class="table table-sm table-hover align-middle" style="max-width:60rem">
+        <thead class="table-light small">
+            <tr><th>Financial Year Name</th><th>Financial Year</th><th>Start Date</th><th>End Date</th><th>Status</th><th>Created On</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var y in Model.Years)
+            {
+                <tr class="@(y.Id == Model.Id && Model.Editing ? "table-active" : "")">
+                    <td>@y.Name</td><td>@y.Code</td><td>@D(y.Start)</td><td>@D(y.End)</td>
+                    <td>@(y.Active ? "Active" : "Inactive")</td><td>@D(y.CreatedOn)</td>
+                    <td class="text-end"><a asp-action="Index" asp-route-id="@y.Id" class="btn btn-sm btn-link py-0">Edit</a></td>
+                </tr>
+            }
+            @if (Model.Years.Count == 0)
+            {
+                <tr><td colspan="7" class="text-muted small">Search Not Found</td></tr>
+            }
+        </tbody>
+    </table>
+</div>

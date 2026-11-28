@@ -1,0 +1,317 @@
+@model Manishee.Web.Controllers.VoucherFormViewModel
+@using Manishee.Domain.Gst
+@using Microsoft.AspNetCore.Html
+@* The E_Way Bill, E-Invoice and Export tabs (frm_salinv + TransportTabBuilder), for voucher types mapped in GST › Voucher Type:
+   E_Way Bill when GST Configuration's e-way bill is active, E-Invoice when its e-invoice is, Export when the type is mapped
+   as EXP. The generated values (IRN, Ack, QR, e-way bill number, dates) are read-only. On Save, while the IRN or the e-way
+   bill is still missing, "Generate" chooses what to request from the GSP (ShowOptionSelectionDialog).
+   ViewData["EDocPart"] picks what is rendered: "tabs" (the tab buttons, for a form's own tab bar after its Attachment tab),
+   "panes" (their panes, for that tab bar's tab-content), "generate" (the Generate choice and the script, below them);
+   unset, the whole block with its own tab bar (the cash and journal forms, which have no tab bar). *@
+@{
+    var part = ViewData["EDocPart"] as string;
+    var whole = part is null;
+    // In its own tab bar the first tab is open; in the form's tab bar the form's Header tab is.
+    var ewayActive = whole && Model.EDocState.EWayBill;
+    var einvActive = whole && !Model.EDocState.EWayBill && Model.EDocState.EInvoice;
+    var expActive = whole && !Model.EDocState.EWayBill && !Model.EDocState.EInvoice && Model.EDocState.Export;
+    var st = Model.EDocState;
+    var e = Model.Input.EDoc;
+    string D(DateTime d) => d.ToString("yyyy-MM-dd");
+    string V(double v) => v == 0 ? "" : v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var generateError = ViewData.ModelState.TryGetValue("Input.EDoc.Generate", out var ge) && ge.Errors.Count > 0 ? ge.Errors[0].ErrorMessage : null;
+    var showGenerate = st.EWayBill || st.EInvoice;
+
+    IHtmlContent Select(string name, string label, IReadOnlyList<string> items, int value, string? id = null)
+    {
+        var options = string.Concat(items.Select((t, i) => $"<option value=\"{i}\"{(i == value ? " selected" : "")}>{System.Net.WebUtility.HtmlEncode(t.Length == 0 ? "(none)" : t)}</option>"));
+        var fid = id ?? "edoc-" + name;
+        return new HtmlString($"<label for=\"{fid}\" class=\"form-label small mb-1\">{label}</label><select id=\"{fid}\" name=\"Input.EDoc.{name}\" class=\"form-select form-select-sm\">{options}</select>");
+    }
+    IHtmlContent Text(string name, string label, string? value, int max = 100, string? extra = null) =>
+        new HtmlString($"<label for=\"edoc-{name}\" class=\"form-label small mb-1\">{label}</label><input id=\"edoc-{name}\" name=\"Input.EDoc.{name}\" value=\"{System.Net.WebUtility.HtmlEncode(value ?? "")}\" maxlength=\"{max}\" class=\"form-control form-control-sm\" {extra} />");
+    IHtmlContent Date(string name, string label, DateTime value) =>
+        new HtmlString($"<label for=\"edoc-{name}\" class=\"form-label small mb-1\">{label}</label><input id=\"edoc-{name}\" name=\"Input.EDoc.{name}\" type=\"date\" value=\"{D(value)}\" class=\"form-control form-control-sm\" />");
+    IHtmlContent Shown(string label, string? value, string id) =>
+        new HtmlString($"<label for=\"{id}\" class=\"form-label small mb-1\">{label}</label><input id=\"{id}\" value=\"{System.Net.WebUtility.HtmlEncode(value ?? "")}\" class=\"form-control form-control-sm\" readonly tabindex=\"-1\" />");
+}
+@if (whole || part == "tabs")
+{
+    @if (whole)
+    {
+        @Html.Raw("<section id=\"edoc\" class=\"mb-3\" aria-label=\"E-Way Bill, E-Invoice and Export\"><ul class=\"nav nav-tabs small\" role=\"tablist\">")
+    }
+    @if (st.EWayBill) { <li class="nav-item" role="presentation"><button class="nav-link @(ewayActive ? "active" : "")" id="tab-edoc-eway" data-bs-toggle="tab" data-bs-target="#edoc-eway" type="button" role="tab" aria-controls="edoc-eway" aria-selected="@(ewayActive ? "true" : "false")">E_Way Bill</button></li> }
+    @if (st.EInvoice) { <li class="nav-item" role="presentation"><button class="nav-link @(einvActive ? "active" : "")" id="tab-edoc-einv" data-bs-toggle="tab" data-bs-target="#edoc-einv" type="button" role="tab" aria-controls="edoc-einv" aria-selected="@(einvActive ? "true" : "false")">E-Invoice</button></li> }
+    @if (st.Export) { <li class="nav-item" role="presentation"><button class="nav-link @(expActive ? "active" : "")" id="tab-edoc-exp" data-bs-toggle="tab" data-bs-target="#edoc-exp" type="button" role="tab" aria-controls="edoc-exp" aria-selected="@(expActive ? "true" : "false")">Export</button></li> }
+    @if (whole)
+    {
+        @Html.Raw("</ul><div class=\"tab-content border border-top-0 rounded-bottom p-2\">")
+    }
+}
+@if (whole || part == "panes")
+{
+        @if (st.EWayBill)
+        {
+            <div class="tab-pane fade @(ewayActive ? "show active" : "") @(whole ? "" : "mb-3")" id="edoc-eway" role="tabpanel" aria-labelledby="tab-edoc-eway" tabindex="0">
+                <div class="row g-2">
+                    <div class="col-sm-6 col-lg-3">@Select("TransportMode", "Transport Mode", EDocOptions.TransportModes, e.TransportMode)</div>
+                    <div class="col-sm-6 col-lg-3">
+                        @Text("Distance", "Distance (KM)", V(e.Distance), 10, $"inputmode=\"numeric\" pattern=\"[0-9]*\" placeholder=\"Auto (PIN to PIN)\" data-distance-url=\"{Url.Action("Distance")}\" title=\"Filled from the PIN codes when the {Model.Type.PartyLabel.ToLowerInvariant()} is chosen; you can change it\"")
+                        <div class="form-text small mt-0" id="edoc-distance-note" aria-live="polite"></div>
+                    </div>
+                    <div class="col-sm-6 col-lg-3">@Text("TransporterName", "Transp.Name", e.TransporterName)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("TransporterId", "Transp.ID", e.TransporterId, 20)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("TransDocNo", "Transp.Doc No", e.TransDocNo, 20)</div>
+                    <div class="col-sm-6 col-lg-3">@Date("TransDocDate", "Transp.Doc Date", e.TransDocDate)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("VehicleNo", "Vehicle Number", e.VehicleNo, 20, "style=\"text-transform:uppercase\"")</div>
+                    <div class="col-sm-6 col-lg-3">@Select("SupplyType", "Supply Type", EDocOptions.SupplyTypes, e.SupplyType)</div>
+                    <div class="col-sm-6 col-lg-3">@Select("SubSupplyType", "Sub Type", EDocOptions.SubSupplyTypes, e.SubSupplyType)</div>
+                    <div class="col-sm-6 col-lg-3">@Select("DocType", "Doc Type", EDocOptions.DocTypes, e.DocType)</div>
+                    <div class="col-sm-6 col-lg-3">@Select("EwbCancelReason", "Ewb Cancel Reason", EDocOptions.EwbCancelReasons, e.EwbCancelReason)</div>
+                    <div class="col-sm-6 col-lg-3">@Select("ETransType", "eTransType", EDocOptions.ETransTypes, e.ETransType)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("RemainingDistance", "Remaining Distance", V(e.RemainingDistance), 10, "inputmode=\"numeric\" pattern=\"[0-9]*\"")</div>
+                    <div class="col-sm-6 col-lg-3">@Shown("EWB Gendt", e.EwbGenDate, "edoc-ewbgendt")</div>
+                    <div class="col-sm-6 col-lg-3">@Shown("EWB Valid upto", e.EwbValidUpto, "edoc-ewbvalid")</div>
+                    <div class="col-sm-6 col-lg-3">@Text("EwbCancelDate", "EWB Cancel dt", e.EwbCancelDate, 50)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("EwbRejectDate", "EWB Reject dt", e.EwbRejectDate, 50)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("TripSheetNo", "Trip Sheet No", e.TripSheetNo, 50)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("TripSheetDate", "Trip Sheet Date", e.TripSheetDate, 50)</div>
+                    <div class="col-sm-6 col-lg-3">@Shown("E-Way Bill No", e.EwbNo, "edoc-ewbno")</div>
+                </div>
+            </div>
+        }
+        @if (st.EInvoice)
+        {
+            <div class="tab-pane fade @(einvActive ? "show active" : "") @(whole ? "" : "mb-3")" id="edoc-einv" role="tabpanel" aria-labelledby="tab-edoc-einv" tabindex="0">
+                <div class="row g-2">
+                    <div class="col-sm-6 col-lg-3">@Select("TransactionType", "Transaction Type", EDocOptions.EInvoiceTransactionTypes, e.TransactionType)</div>
+                    <div class="col-sm-6 col-lg-3">@Shown("IRN Number", e.Irn, "edoc-irn")</div>
+                    <div class="col-sm-6 col-lg-3">@Shown("QR Code", e.QrCode, "edoc-qr")</div>
+                    <div class="col-sm-6 col-lg-3">@Shown("QR Signed Code", e.SignedQrCode, "edoc-qrsigned")</div>
+                    <div class="col-sm-6 col-lg-3">@Shown("Ack No", e.AckNo, "edoc-ackno")</div>
+                    <div class="col-sm-6 col-lg-3">@Shown("Ack Date", e.AckDate, "edoc-ackdt")</div>
+                    <div class="col-sm-6 col-lg-3">@Shown("Einvoice Cancel Dt", e.EInvoiceCancelDate, "edoc-einvcanceldt")</div>
+                    <div class="col-sm-6 col-lg-3">@Select("EInvoiceReason", "Einvoice Reason", EDocOptions.EInvoiceReasons, e.EInvoiceReason)</div>
+                </div>
+                @* Bill From Ship From: where the goods are despatched from (ToggleDespatchFields). *@
+                <div class="row g-2 mt-1" id="edoc-despatch" hidden="@(e.TransactionType != EDocOptions.BillFromShipFrom)">
+                    <div class="col-sm-6 col-lg-3">@Text("DespatchName", "Despatch name", e.DespatchName)</div>
+                    <div class="col-sm-6 col-lg-3">
+                        <label for="edoc-DespatchAddress1" class="form-label small mb-1">Despatch address1</label>
+                        <textarea id="edoc-DespatchAddress1" name="Input.EDoc.DespatchAddress1" rows="2" maxlength="200" class="form-control form-control-sm">@e.DespatchAddress1</textarea>
+                    </div>
+                    <div class="col-sm-6 col-lg-3">
+                        <label for="edoc-DespatchAddress2" class="form-label small mb-1">Despatch address2</label>
+                        <textarea id="edoc-DespatchAddress2" name="Input.EDoc.DespatchAddress2" rows="2" maxlength="200" class="form-control form-control-sm">@e.DespatchAddress2</textarea>
+                    </div>
+                    <div class="col-sm-6 col-lg-3">
+                        <label for="edoc-DespatchCity" class="form-label small mb-1">Despatch city</label>
+                        <select id="edoc-DespatchCity" name="Input.EDoc.DespatchCity" class="form-select form-select-sm">
+                            <option value="0">(none)</option>
+                            @foreach (var c in Model.Cities) { <option value="@c.Id" selected="@(c.Id == e.DespatchCity)">@c.Name</option> }
+                        </select>
+                    </div>
+                    <div class="col-sm-6 col-lg-3">@Text("DespatchPin", "Despatch pin", e.DespatchPin, 6, "inputmode=\"numeric\" pattern=\"[0-9]*\"")</div>
+                    <div class="col-sm-6 col-lg-3">
+                        <label for="edoc-DespatchState" class="form-label small mb-1">Despatch state</label>
+                        <select id="edoc-DespatchState" name="Input.EDoc.DespatchState" class="form-select form-select-sm">
+                            <option value="0">(none)</option>
+                            @foreach (var s in Model.Form.States) { <option value="@s.Id" selected="@(s.Id == e.DespatchState)">@s.Name</option> }
+                        </select>
+                    </div>
+                </div>
+            </div>
+        }
+        @if (st.Export)
+        {
+            <div class="tab-pane fade @(expActive ? "show active" : "") @(whole ? "" : "mb-3")" id="edoc-exp" role="tabpanel" aria-labelledby="tab-edoc-exp" tabindex="0">
+                <div class="row g-2">
+                    <div class="col-sm-6 col-lg-3">@Select("ClaimRefund", "Claim Refund", EDocOptions.ClaimRefund, e.ClaimRefund)</div>
+                    <div class="col-sm-6 col-lg-3">@Select("ExportType", "Export Type", EDocOptions.ExportTypes, e.ExportType)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("PortCode", "Port Code", e.PortCode, 20)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("ShippingBillNo", "Shipping Bill No", e.ShippingBillNo, 50)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("ShippingBillDate", "Shipping Bill Date", e.ShippingBillDate, 20, $"placeholder=\"{EDocOptions.DateFormat}\"")</div>
+                    <div class="col-sm-6 col-lg-3">@Text("PortOfLoading", "Port of Loading", e.PortOfLoading)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("Destination", "Destination", e.Destination)</div>
+                    <div class="col-sm-6 col-lg-3">@Text("ModeOfShipment", "Mode of Shipment", e.ModeOfShipment)</div>
+                </div>
+            </div>
+        }
+}
+@if (whole || part == "generate")
+{
+    @if (whole)
+    {
+        @Html.Raw("</div></section>")
+    }
+    @* frm_salinv.SaveFunction (Save and Suspend alike): with the e-way bill or e-invoice tab shown, the choice is asked when
+       Save / Suspend is pressed - "Select Generation Option" (ShowOptionSelectionDialog) while the IRN or the e-way bill
+       number is empty, otherwise "IRN and e-way bill already generated for this document, update in database only" with the
+       option fixed at None (OK / Cancel); OK goes on with Update or Suspend, whichever was pressed. Cancel saves nothing. The answer is posted here; without a script it stays None (the database only). *@
+    @if (showGenerate)
+    {
+        <input type="hidden" id="edoc-generate" name="Input.EDoc.Generate" value="0" />
+        @if (generateError is not null)
+        {
+            <div class="alert alert-danger py-2 small" role="alert" id="edoc-generate-error">@generateError</div>
+        }
+        <div class="modal fade" id="edoc-generate-dialog" tabindex="-1" aria-labelledby="edoc-generate-title" aria-hidden="true"
+             data-both-generated="@(e.BothGenerated ? "true" : "false")" data-eway="@(st.EWayBill ? "true" : "false")" data-einvoice="@(st.EInvoice ? "true" : "false")"
+             data-check-url="@Url.Action("Check", Model.Type.Controller)" data-voucher-id="@Model.Input.Id">
+            <div class="modal-dialog modal-dialog-centered modal-sm">
+                <div class="modal-content">
+                    <div class="modal-header py-2">
+                        <h2 class="modal-title h6 mb-0" id="edoc-generate-title">Select Option</h2>
+                    </div>
+                    <div class="modal-body">
+                        @* Both already generated: this message, the option fixed at None, and OK / Cancel. *@
+                        <p class="small mb-2" id="edoc-generate-message" hidden></p>
+                        <label for="edoc-generate-choice" class="form-label fw-semibold small">Select Generation Option:</label>
+                        <select id="edoc-generate-choice" class="form-select form-select-sm">
+                            @for (var i = 0; i < EDocOptions.GenerateOptions.Count; i++) { <option value="@i">@EDocOptions.GenerateOptions[i]</option> }
+                        </select>
+                    </div>
+                    <div class="modal-footer py-2">
+                        <button type="button" class="btn btn-sm btn-primary" data-answer="continue" id="edoc-generate-ok">Continue</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-answer="cancel">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+<script>
+    // cmb_SupTyp_SelectedIndexChanged: the despatch address is typed only for "Bill From Ship From".
+    (function () {
+        const t = document.getElementById("edoc-TransactionType"), d = document.getElementById("edoc-despatch");
+        if (t && d) t.addEventListener("change", () => { d.hidden = t.value !== "@EDocOptions.BillFromShipFrom"; });
+        const v = document.getElementById("edoc-VehicleNo");
+        if (v) v.addEventListener("input", () => { const p = v.selectionStart; v.value = v.value.toUpperCase(); v.setSelectionRange(p, p); });
+
+        // Distance (KM): the road distance from the company's PIN code to the party's (the ship to's for Bill to Shipto, the
+        // despatch pin for Bill From Ship From), filled when those change and on opening a voucher with the box empty.
+        const dist = document.getElementById("edoc-Distance"), note = document.getElementById("edoc-distance-note");
+        if (dist && note && dist.dataset.distanceUrl) {
+            const val = id => (document.getElementById(id) || {}).value || "";
+            const partyId = () => {
+                const p = val("Input_PartyId");
+                if (p && p !== "0") return p;
+                // Customer per line: the first line's.
+                const line = document.querySelector('#voucher-form tr.line [name$=".PartyText"], #voucher-form tr.line [data-name="PartyText"]');
+                const t = line ? line.value.trim().toLowerCase() : "";
+                const o = t ? [...((document.getElementById("parties-list") || {}).options || [])].find(o => o.value.toLowerCase() === t) : null;
+                return o ? o.dataset.id || "" : "";
+            };
+            let seq = 0;
+            const fill = async () => {
+                const party = partyId(), n = ++seq;
+                if (!party || party === "0") { note.textContent = ""; return; }
+                note.textContent = "Finding the distance...";
+                const q = new URLSearchParams({ party, shipTo: val("Input_ShipToId") || "0", transactionType: val("edoc-TransactionType") || "0", despatchPin: val("edoc-DespatchPin") });
+                let r = null;
+                try { const res = await fetch(`${dist.dataset.distanceUrl}?${q}`, { headers: { "Accept": "application/json" } }); if (res.ok) r = await res.json(); } catch { r = null; }
+                if (n !== seq) return;   // a newer choice is being looked up
+                if (r && r.km) { dist.value = String(r.km); note.textContent = ""; }
+                else note.textContent = (r && r.error) || "The distance could not be looked up: type the distance.";
+            };
+            // After voucher-form.js has taken the new party / ship to.
+            const later = () => setTimeout(fill);
+            ["Input_PartyText", "Input_ShipToId", "Input_AddShipping", "edoc-TransactionType", "edoc-DespatchPin"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener("change", later);
+            });
+            document.addEventListener("change", ev => {
+                const first = document.querySelector("#voucher-form tr.line");
+                if (first && first.contains(ev.target) && /PartyText$/.test(ev.target.name || ev.target.dataset.name || "")) later();
+            });
+            if (!dist.value.trim()) fill();
+        }
+
+        // The generation question on Save / Suspend, asked once every check has passed and after the stock question
+        // (registered before the form's stock check, which this runs itself).
+        const form = document.getElementById("voucher-form"), dialog = document.getElementById("edoc-generate-dialog");
+        const hidden = document.getElementById("edoc-generate");
+        if (!form || !dialog || !hidden) return;
+        let answered = false;
+        // A new press of Save / Suspend asks again; the form's own re-submits (after the stock questions) keep the answer.
+        document.querySelectorAll("button[form='voucher-form'][name='submit'], #voucher-form button[name='submit']")
+            .forEach(b => b.addEventListener("click", () => { answered = false; }));
+        // message: both already generated - shown above the option, which is fixed at None (OK / Cancel); else the choice.
+        const choose = message => new Promise(resolve => {
+            const modal = bootstrap.Modal.getOrCreateInstance(dialog, { backdrop: "static" });
+            const select = document.getElementById("edoc-generate-choice");
+            const text = document.getElementById("edoc-generate-message"), ok = document.getElementById("edoc-generate-ok");
+            select.value = "0";
+            select.disabled = !!message;
+            text.hidden = !message;
+            text.textContent = message || "";
+            ok.textContent = message ? "OK" : "Continue";
+            let answer = null;
+            const onClick = ev => { const b = ev.target.closest("[data-answer]"); if (b) { answer = b.dataset.answer === "continue" ? Number(select.value) : null; modal.hide(); } };
+            const onKey = ev => { if (ev.key === "Enter" && ev.target === select) { ev.preventDefault(); answer = Number(select.value); modal.hide(); } };
+            dialog.addEventListener("click", onClick);
+            dialog.addEventListener("keydown", onKey);
+            dialog.addEventListener("shown.bs.modal", () => (message ? ok : select).focus(), { once: true });
+            dialog.addEventListener("hidden.bs.modal", () => { dialog.removeEventListener("click", onClick); dialog.removeEventListener("keydown", onKey); resolve(answer); }, { once: true });
+            modal.show();
+        });
+        // Every check of the save first (VoucherController.Check: mandatory fields, lines, custom fields, bills). Nothing is
+        // saved; when the check cannot be run, the save checks as before.
+        const check = async suspend => {
+            // After the form's own submit handlers have numbered the lines (Input.Lines[i]).
+            await new Promise(r => setTimeout(r));
+            const data = new FormData(form);
+            for (const [k, v] of [...data.entries()]) if (v instanceof File) data.delete(k);
+            data.set("id", dialog.dataset.voucherId || "0");
+            data.set("suspend", String(suspend));
+            try {
+                const res = await fetch(dialog.dataset.checkUrl, { method: "POST", body: data, headers: { "Accept": "application/json" } });
+                if (res.ok) return (await res.json()).errors || [];
+            } catch { }
+            return [];
+        };
+        // The question itself; false when Cancel (or a choice GST Configuration has off) stops the save.
+        const ask = async suspend => {
+            let generate = 0;
+            if (dialog.dataset.bothGenerated === "true") {
+                // OK goes on with None: the IRN and e-way bill stay as they are (a suspend cancels them, as on the desktop).
+                const message = suspend
+                    ? "IRN and e-way bill already generated for this document. Suspending it cancels them."
+                    : "IRN and e-way bill already generated for this document, update in database only.";
+                if (await choose(message) === null) return false;   // Cancel: nothing is saved
+            } else {
+                const choice = await choose(null);
+                if (choice === null) return false;   // Cancel: nothing is saved
+                if (dialog.dataset.eway !== "true" && (choice === 2 || choice === 3)) { manisheeError("Gst config e-waybill active is off,please turn on"); return false; }
+                if (dialog.dataset.einvoice !== "true" && (choice === 1 || choice === 3)) { manisheeError("Gst config e-invoice active is off,please turn on"); return false; }
+                generate = choice;
+            }
+            hidden.value = String(generate);
+            answered = true;
+            return true;
+        };
+        let checking = false;
+        form.addEventListener("submit", async ev => {
+            if (answered || ev.defaultPrevented) return;
+            const by = ev.submitter;
+            ev.preventDefault();
+            if (checking) return;
+            // Update or Suspend, whichever was pressed (a hidden "submit" field when no button is given).
+            const suspend = (by ? by.value : (form.querySelector("input[type=hidden][name='submit']") || {}).value) === "suspend";
+            checking = true;
+            let errors;
+            try { errors = await check(suspend); } finally { checking = false; }
+            if (errors.length) {
+                // In the error popup; OK goes to the first field named that is on the form. No question is asked.
+                const field = errors.map(x => x.field && form.querySelector(`[name="${CSS.escape(x.field)}"]:not([type=hidden])`)).find(Boolean);
+                manisheeError(errors.map(x => x.message), field || null);
+                return;
+            }
+            // Then the stock question (voucher-form.js), then this one, then the post.
+            if (window.manisheeSubmitAfterStock) { await window.manisheeSubmitAfterStock(by, () => ask(suspend)); return; }
+            if (!await ask(suspend)) return;
+            if (by) form.requestSubmit(by); else form.requestSubmit();
+        });
+    })();
+</script>
+}

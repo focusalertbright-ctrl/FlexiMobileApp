@@ -1,0 +1,72 @@
+@model Manishee.Web.Controllers.ReminderIndexViewModel
+@{
+    ViewData["WideLayout"] = true;
+    var canAdd = CurrentUser.HasRight(Modules.Reminder, RightActions.Add);
+    var canEdit = CurrentUser.HasRight(Modules.Reminder, RightActions.Edit);
+    var canDelete = CurrentUser.HasRight(Modules.Reminder, RightActions.Delete);
+}
+@* frm_remainders' list (flview_remainders: Name, Description, Remainder Date, Periodic Date) and its name search. *@
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("Reminder")" />Reminder</h1>
+    @if (canAdd)
+    {
+        <a asp-action="Create" class="btn btn-primary btn-with-icon">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Add)New</a>
+    }
+</div>
+
+<form asp-action="Index" method="get" class="row g-2 mb-3 master-search" role="search">
+    <div class="col-sm-6 col-md-4">
+        <label for="q" class="visually-hidden">Name starts with</label>
+        <input id="q" name="q" value="@Model.Search" class="form-control" placeholder="Name starts with..." autofocus />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary">Search</button>
+        @if (!string.IsNullOrEmpty(Model.Search))
+        {
+            <a asp-action="Index" class="btn btn-link">Clear</a>
+        }
+    </div>
+</form>
+
+@if (Model.Items.Count == 0)
+{
+    <p class="text-muted">@(string.IsNullOrEmpty(Model.Search) ? "No reminders yet." : $"No reminders with a name starting with \"{Model.Search}\".")</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th class="text-nowrap">Reminder Date</th>
+                    <th class="text-nowrap">Periodic Date</th>
+                    <th class="text-end"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td class="text-nowrap">@item.Name</td>
+                        <td class="cell-text" style="white-space: pre-line">@item.Description</td>
+                        <td class="text-nowrap">@ReminderInput.DateText(item.ReminderDate)</td>
+                        <td class="text-nowrap">@ReminderInput.DateText(item.PeriodicDate)</td>
+                        <td class="text-end text-nowrap row-actions">
+                            @if (canEdit)
+                            {
+                                <a asp-action="Edit" asp-route-id="@item.Id" class="row-action" title="Edit @item.Name" aria-label="Edit @item.Name">@Html.Raw(Manishee.Web.Infrastructure.RowIcons.Edit)</a>
+                            }
+                            @if (canDelete)
+                            {
+                                <a asp-action="Delete" asp-route-id="@item.Id" class="row-action row-action-danger" title="Delete @item.Name" aria-label="Delete @item.Name">@Html.Raw(Manishee.Web.Infrastructure.RowIcons.Delete)</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="text-muted small">@Model.Items.Count record(s)</p>
+}

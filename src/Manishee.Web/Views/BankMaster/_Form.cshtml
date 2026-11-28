@@ -1,0 +1,36 @@
+@model BankMasterInput
+
+<div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" autofocus />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="AccountNumber" class="form-label"></label>
+        <input asp-for="AccountNumber" class="form-control" />
+        <span asp-validation-for="AccountNumber" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="IfscCode" class="form-label"></label>
+        <input asp-for="IfscCode" class="form-control text-uppercase" />
+        <span asp-validation-for="IfscCode" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="BankName" class="form-label"></label>
+        <input asp-for="BankName" class="form-control" />
+        <span asp-validation-for="BankName" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="BankBranch" class="form-label"></label>
+        <input asp-for="BankBranch" class="form-control" />
+        <span asp-validation-for="BankBranch" class="text-danger"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="BankAddress" class="form-label"></label>
+        <textarea asp-for="BankAddress" class="form-control" rows="3"></textarea>
+        <span asp-validation-for="BankAddress" class="text-danger"></span>
+    </div>
+</div>

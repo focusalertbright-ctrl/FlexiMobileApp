@@ -1,0 +1,297 @@
+﻿<?xml version="1.0" encoding="utf-8"?><Database Name="Manishee00023" Class="ManisheeDataContext" xmlns="http://schemas.microsoft.com/linqtosql/dbml/2007">
+  <Connection Mode="AppSettings" ConnectionString="Data Source=BARATHIDASAN;Initial Catalog=Manishee00023;Persist Security Info=True;User ID=sa" SettingsObjectName="Manishee.Properties.Settings" SettingsPropertyName="Manishee00023ConnectionString" Provider="System.Data.SqlClient" />
+  <Table Name="dbo.fl_customermaster" Member="fl_customermasters">
+    <Type Name="fl_customermaster">
+      <Column Name="fmasterid" Type="System.Int32" DbType="Int NOT NULL" IsPrimaryKey="true" CanBeNull="false" />
+      <Column Name="fseqid" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fname" Type="System.String" DbType="NVarChar(100) NOT NULL" CanBeNull="false" />
+      <Column Name="fcode" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fgrpid" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fprintname" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcountrycode" Type="System.String" DbType="VarChar(50)" CanBeNull="true" />
+      <Column Name="fmobile" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fextn" Type="System.String" DbType="VarChar(50)" CanBeNull="true" />
+      <Column Name="falterphone" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="femail" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fdob" Type="System.DateTime" DbType="Date NOT NULL" CanBeNull="false" />
+      <Column Name="fannivarsary" Type="System.DateTime" DbType="Date NOT NULL" CanBeNull="false" />
+      <Column Name="faddress" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="farea" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fpincode" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcity" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fstate" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcountry" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fGSTIN" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fpan" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="ftypeoftexpayer" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fbusinesstype" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fshipto" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="freffername" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="freffernamemobileno" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustomersource" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcreditdays" Type="System.Double" DbType="Float NOT NULL" CanBeNull="false" />
+      <Column Name="fcreditlimit" Type="System.Double" DbType="Float NOT NULL" CanBeNull="false" />
+      <Column Name="ftamilname" Type="System.String" DbType="NVarChar(100) NOT NULL" CanBeNull="false" />
+      <Column Name="fAccounType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fGtype" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fIsGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fPayTerms" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcostcenter" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fheaderid" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustomid" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fdefaultacc" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fattid" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+    </Type>
+  </Table>
+  <Table Name="dbo.fl_customerheader" Member="fl_customerheaders">
+    <Type Name="fl_customerheader">
+      <Column Name="fheaderid" Type="System.Int32" DbType="Int NOT NULL" IsPrimaryKey="true" CanBeNull="false" />
+      <Column Name="fuser" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fstatus" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcreationdt" Type="System.DateTime" DbType="Date NOT NULL" CanBeNull="false" />
+      <Column Name="fcreationtime" Type="System.DateTime" DbType="DateTime NOT NULL" CanBeNull="false" />
+      <Column Name="flasteditdt" Type="System.DateTime" DbType="Date NOT NULL" CanBeNull="false" />
+      <Column Name="flastedittime" Type="System.DateTime" DbType="DateTime NOT NULL" CanBeNull="false" />
+    </Type>
+  </Table>
+  <Table Name="dbo.fl_customermasterAttach" Member="fl_customermasterAttaches">
+    <Type Name="fl_customermasterAttach">
+      <Column Name="fattid" Type="System.Int32" DbType="Int NOT NULL" IsPrimaryKey="true" CanBeNull="false" />
+      <Column Name="fimage1" Type="System.Data.Linq.Binary" DbType="Image NOT NULL" CanBeNull="false" UpdateCheck="Never" />
+      <Column Name="fimage2" Type="System.Data.Linq.Binary" DbType="Image NOT NULL" CanBeNull="false" UpdateCheck="Never" />
+      <Column Name="fimage3" Type="System.Data.Linq.Binary" DbType="Image NOT NULL" CanBeNull="false" UpdateCheck="Never" />
+      <Column Name="fimage4" Type="System.Data.Linq.Binary" DbType="Image NOT NULL" CanBeNull="false" UpdateCheck="Never" />
+      <Column Name="fimage5" Type="System.Data.Linq.Binary" DbType="Image NOT NULL" CanBeNull="false" UpdateCheck="Never" />
+    </Type>
+  </Table>
+  <Table Name="dbo.fl_customermastercustom" Member="fl_customermastercustoms">
+    <Type Name="fl_customermastercustom">
+      <Column Name="fcustomid" Type="System.Int32" DbType="Int NOT NULL" IsPrimaryKey="true" CanBeNull="false" />
+      <Column Name="fcustom1" Type="System.String" DbType="VarChar(200)" CanBeNull="true" />
+      <Column Name="fcustom2" Type="System.String" DbType="VarChar(MAX)" CanBeNull="true" />
+      <Column Name="fcustom3" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fcustom4" Type="System.Double" DbType="Float" CanBeNull="true" />
+      <Column Name="fcustom5" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fcustom6" Type="System.DateTime" DbType="Date" CanBeNull="true" />
+      <Column Name="fcustom7" Type="System.DateTime" DbType="Date" CanBeNull="true" />
+      <Column Name="fcustom8" Type="System.String" DbType="NVarChar(MAX)" CanBeNull="true" />
+      <Column Name="fcustom9" Type="System.String" DbType="NVarChar(MAX)" CanBeNull="true" />
+      <Column Name="fcustom10" Type="System.String" DbType="NVarChar(MAX)" CanBeNull="true" />
+    </Type>
+  </Table>
+  <Table Name="dbo.flview_accountmaster" Member="flview_accountmasters">
+    <Type Name="flview_accountmaster">
+      <Column Name="Name" Type="System.String" DbType="NVarChar(100) NOT NULL" CanBeNull="false" />
+      <Column Name="Code" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="Type" Type="System.String" DbType="NVarChar(MAX)" CanBeNull="true" />
+      <Column Name="Grpid" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="Status" Type="System.String" DbType="VarChar(8)" CanBeNull="true" />
+      <Column Name="CreatedOn" Type="System.String" DbType="VarChar(30)" CanBeNull="true" />
+      <Column Name="mid" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="seqid" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="GrpChk" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="DefAcc" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="AccountGroup" Type="System.String" DbType="NVarChar(100)" CanBeNull="true" />
+    </Type>
+  </Table>
+  <Table Name="dbo.fl_customermastersettings" Member="fl_customermastersettings">
+    <Type Name="fl_customermastersetting">
+      <Column Name="fmasterid" Type="System.Int32" DbType="Int NOT NULL" IsPrimaryKey="true" CanBeNull="false" />
+      <Column Name="fTitle" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fCodeView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fgrpidView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fprintnameView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fmobileView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="falterphoneView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="femailView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="faddressView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fareaView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fpincodeView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcityView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fstateView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcountryView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fGSTINView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fpanView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="ftypeoftexpayerView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fbusinesstypeView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcreditdaysView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcreditlimitView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fAccounTypeView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fPaymentTermsView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fCostcenterView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="ftamilnameView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fstatusView" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustomer" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustomerCodeAuto" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustomerCodePrefix" Type="System.String" DbType="NChar(10) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustomerCodeAutoNo" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="listviewhght" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fcustom1dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom2dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom3dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom4dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom5dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom6dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom7dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom8dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom9dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom10dtype" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom1View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom2View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom3View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom4View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom5View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom6View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom7View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom8View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom9View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom10View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom1Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom2Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom3Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom4Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom5Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom6Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom7Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom8Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom9Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom10Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom1Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom2Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom3Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom4Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom5Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom6Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom7Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom8Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom9Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom10Selection" Type="System.String" DbType="NVarChar(MAX) NOT NULL" CanBeNull="false" />
+      <Column Name="DontrefreshDescAccMaster" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset1" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset2" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset3" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset4" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset5" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset6" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset7" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset8" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset9" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset10" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset11" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset12" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset13" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset14" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fset15" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom1AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom2AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom3AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom4AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom5AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom6AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom7AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom8AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom9AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom10AccType" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom1AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom2AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom3AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom4AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom5AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom6AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom7AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom8AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom9AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fcustom10AccGrp" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fimage1View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fimage2View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fimage3View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fimage4View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fimage5View" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fimage1Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fimage2Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fimage3Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fimage4Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+      <Column Name="fimage5Text" Type="System.String" DbType="NVarChar(50) NOT NULL" CanBeNull="false" />
+    </Type>
+  </Table>
+  <Table Name="dbo.fl_customerpropertyy" Member="fl_customerpropertyys">
+    <Type Name="fl_customerpropertyy">
+      <Column Name="fmasterid" Type="System.Int32" DbType="Int NOT NULL IDENTITY" IsPrimaryKey="true" IsDbGenerated="true" CanBeNull="false" />
+      <Column Name="fmid" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fmasterindex" Type="System.Int32" DbType="Int NOT NULL" CanBeNull="false" />
+      <Column Name="fsortgroup" Type="System.String" DbType="NVarChar(50)" CanBeNull="true" />
+      <Column Name="factive" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop0" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop1" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop2" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop3" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop4" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop5" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop6" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop7" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop8" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop9" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop10" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop11" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop12" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop13" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop14" Type="System.Int32" DbType="Int" CanBeNull="true" />
+      <Column Name="fprop15" Type="System.Int32" DbType="Int" CanBeNull="true" />
+    </Type>
+  </Table>
+  <Function Name="dbo.UpdateCustomerMasterdetails" Method="UpdateCustomerMasterdetails">
+    <Parameter Name="fmasterid" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fseqid" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fname" Type="System.String" DbType="VarChar(100)" />
+    <Parameter Name="fcode" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="fgrpid" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fprintname" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcountrycode" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="fmobile" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="fextn" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="falterphone" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="femail" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fdob" Type="System.DateTime" DbType="Date" />
+    <Parameter Name="fannivarsary" Type="System.DateTime" DbType="Date" />
+    <Parameter Name="faddress" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="farea" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fpincode" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="fcity" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fstate" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fcountry" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fgstin" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="fpan" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="ftaxpayertype" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fbusinesstype" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fshipto" Type="System.Int32" DbType="Int" />
+    <Parameter Name="freffername" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="freffermobileno" Type="System.String" DbType="VarChar(50)" />
+    <Parameter Name="fcustsource" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fcreditdays" Type="System.Double" DbType="Float" />
+    <Parameter Name="fcreditlimit" Type="System.Double" DbType="Float" />
+    <Parameter Name="ftamilname" Type="System.String" DbType="VarChar(100)" />
+    <Parameter Name="fAccounType" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fGtype" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fIsGrp" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fPayTerms" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fcostcenter" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fdefaultacc" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fcustom1" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcustom2" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcustom3" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcustom4" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcustom5" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcustom6" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcustom7" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcustom8" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcustom9" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fcustom10" Type="System.String" DbType="VarChar(MAX)" />
+    <Parameter Name="fuser" Type="System.Int32" DbType="Int" />
+    <Parameter Name="fstatus" Type="System.Int32" DbType="Int" />
+    <Parameter Name="flasteditdt" Type="System.DateTime" DbType="Date" />
+    <Parameter Name="flastedittime" Type="System.DateTime" DbType="DateTime" />
+    <Parameter Name="status" Type="System.Int32" DbType="Int" Direction="InOut" />
+    <Return Type="System.Int32" />
+  </Function>
+</Database>

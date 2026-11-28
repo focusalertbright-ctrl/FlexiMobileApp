@@ -1,0 +1,51 @@
+@model TaxInput
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" autofocus />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="Code" class="form-label"></label>
+        <input asp-for="Code" class="form-control" />
+        <span asp-validation-for="Code" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="TaxType" class="form-label"></label>
+        <select asp-for="TaxType" asp-items="@(ViewData["TaxTypes"] as SelectList)" class="form-select"></select>
+        <span asp-validation-for="TaxType" class="text-danger"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="PrintName" class="form-label"></label>
+        <input asp-for="PrintName" class="form-control" />
+        <span asp-validation-for="PrintName" class="text-danger"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Cgst" class="form-label"></label>
+        <input asp-for="Cgst" class="form-control" type="number" min="0" max="100" step="any" />
+        <span asp-validation-for="Cgst" class="text-danger"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Sgst" class="form-label"></label>
+        <input asp-for="Sgst" class="form-control" type="number" min="0" max="100" step="any" />
+        <span asp-validation-for="Sgst" class="text-danger"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Igst" class="form-label"></label>
+        <input asp-for="Igst" class="form-control" type="number" min="0" max="100" step="any" />
+        <span asp-validation-for="Igst" class="text-danger"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Cess" class="form-label"></label>
+        <input asp-for="Cess" class="form-control" type="number" min="0" max="100" step="any" />
+        <span asp-validation-for="Cess" class="text-danger"></span>
+    </div>
+    <div class="col-12">
+        <div class="form-text">CGST, SGST and IGST are required for Taxable and RCM taxes.</div>
+        <div class="form-check mt-2">
+            <input asp-for="IsActive" class="form-check-input" />
+            <label asp-for="IsActive" class="form-check-label"></label>
+        </div>
+    </div>
+</div>

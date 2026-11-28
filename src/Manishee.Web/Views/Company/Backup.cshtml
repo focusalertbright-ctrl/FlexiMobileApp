@@ -1,0 +1,72 @@
+@{
+    // frm_backup: back up the company. The web has no folder to pick: Backup downloads the backup (the company database
+    // and the license database, TFlxy, as the desktop does) as one zip, and the browser saves it.
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("Backup")" />Backup</h1>
+    <div class="d-flex gap-2">
+        <form method="post" asp-action="Create" id="backup-form">
+            <button type="submit" class="btn btn-primary" id="backup-button">Backup</button>
+        </form>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+<dl class="row small mb-3" style="max-width:48rem">
+    <dt class="col-sm-3 text-muted fw-normal">Company</dt>
+    <dd class="col-sm-9">@User.FindFirst(ManisheeClaims.CompanyName)?.Value (@User.FindFirst(ManisheeClaims.Company)?.Value)</dd>
+</dl>
+<p class="small text-muted" style="max-width:48rem">
+    Backup downloads a zip with the company's backup (.bak) and the license database's, as the desktop takes them.
+    Restore a backup with the desktop app (Company › Restore).
+</p>
+<p id="backup-progress" class="small text-primary" hidden>Backup being process please wait.........</p>
+<div id="backup-message" class="alert py-2 small" style="max-width:48rem" role="status" hidden></div>
+
+<script>
+    (() => {
+        const form = document.getElementById("backup-form");
+        const button = document.getElementById("backup-button");
+        const progress = document.getElementById("backup-progress");
+        const message = document.getElementById("backup-message");
+        const show = (text, ok) => {
+            message.textContent = text;
+            message.className = "alert py-2 small " + (ok ? "alert-success" : "alert-danger");
+            message.hidden = false;
+        };
+        form.addEventListener("submit", async e => {
+            e.preventDefault();
+            button.disabled = true;
+            progress.hidden = false;
+            message.hidden = true;
+            try {
+                const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+                if (!response.ok) {
+                    let error = "Backup not successful";
+                    try { error = (await response.json()).error || error; } catch { }
+                    show(response.status === 403 ? "You don't have rights to back up the company." : error, false);
+                    return;
+                }
+                // The server names the file (Content-Disposition); the browser saves it to its downloads.
+                const disposition = response.headers.get("Content-Disposition") || "";
+                const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition) || /filename="?([^";]+)"?/i.exec(disposition);
+                const name = match ? decodeURIComponent(match[1]) : "backup.zip";
+                const url = URL.createObjectURL(await response.blob());
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = name;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+                show("Backup successful: " + name, true);
+            } catch {
+                show("Backup not successful: the server could not be reached.", false);
+            } finally {
+                button.disabled = false;
+                progress.hidden = true;
+            }
+        });
+    })();
+</script>

@@ -1,0 +1,169 @@
+@model Manishee.Web.Controllers.EditCompanyViewModel
+@{
+    // frm_companydetails (Edit Company): the company's details; the Finance Tag's dates are shown, not edited.
+    var input = Model.Input;
+    var lists = Model.Lists;
+    string? Error(string key) => ViewData.ModelState.TryGetValue("Input." + key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : null;
+    string Invalid(string key) => Error(key) is null ? "" : " is-invalid";
+    var year = lists.FinancialYears.FirstOrDefault(y => y.Id == input.FinanceTagId);
+    string D(DateTime? d) => d?.ToString("dd-MM-yyyy") ?? "";
+    // Opened by the login for a new company (no financial year assigned): Close goes back to the login, as on the desktop.
+    var setup = Manishee.Web.Infrastructure.CompanySetupFilter.InSetup(User);
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("EditCompany")" />Edit Company</h1>
+    <div class="d-flex gap-2">
+        <button type="submit" form="company-form" class="btn btn-primary">Update</button>
+        @if (setup)
+        {
+            <button type="submit" form="setup-close-form" class="btn btn-outline-secondary">Close</button>
+        }
+        else
+        {
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+        }
+    </div>
+</div>
+@if (setup)
+{
+    <form method="post" asp-controller="Account" asp-action="Logout" id="setup-close-form" hidden></form>
+    <div class="alert alert-info py-2 small" style="max-width:64rem" role="status">
+        This company has no financial year assigned yet. Fill in its details, select the Finance Tag and Update; then
+        login again to work in the company.
+    </div>
+}
+
+<form method="post" asp-action="Index" id="company-form" enctype="multipart/form-data" autocomplete="off" class="compact-form" style="max-width:64rem">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    @{
+        async Task Text(string key, string label, string? value, bool required = false, int max = 200, string type = "text", string? hint = null)
+        {
+            <div class="col-sm-6 col-lg-4">
+                <label for="c-@key" class="form-label small mb-1">@label@(required ? " *" : "")</label>
+                <input id="c-@key" name="Input.@key" value="@value" type="@type" maxlength="@max" class="form-control form-control-sm@(required ? " mandatory" : "")@Invalid(key)" placeholder="@hint" />
+                @if (Error(key) is { } e) { <div class="invalid-feedback">@e</div> }
+            </div>
+            await Task.CompletedTask;
+        }
+        async Task Select(string key, string label, int value, IEnumerable<Manishee.Domain.Masters.LookupItem> items, bool required = true)
+        {
+            <div class="col-sm-6 col-lg-4">
+                <label for="c-@key" class="form-label small mb-1">@label@(required ? " *" : "")</label>
+                <select id="c-@key" name="Input.@key" class="form-select form-select-sm@(required ? " mandatory" : "")@Invalid(key)">
+                    <option value="0">Select...</option>
+                    @foreach (var i in items.Where(i => i.Id != 0)) { <option value="@i.Id" selected="@(i.Id == value)">@i.Name</option> }
+                </select>
+                @if (Error(key) is { } e) { <div class="invalid-feedback">@e</div> }
+            </div>
+            await Task.CompletedTask;
+        }
+    }
+
+    <h2 class="h6 mt-2">Company</h2>
+    <div class="row g-2 mb-3">
+        @{ await Text("Name", "Company Name", input.Name, required: true, max: 500); }
+        @{ await Text("Code", "Company Code", input.Code, required: true, max: 50); }
+        <div class="col-sm-6 col-lg-4 d-flex align-items-end">
+            <div class="form-check mb-1">
+                <input id="c-Active" name="Input.Active" type="checkbox" value="true" class="form-check-input" checked="@input.Active" />
+                <input type="hidden" name="Input.Active" value="false" />
+                <label for="c-Active" class="form-check-label">Active</label>
+            </div>
+        </div>
+        <div class="col-12">
+            <label for="c-Address" class="form-label small mb-1">Address *</label>
+            <textarea id="c-Address" name="Input.Address" rows="2" class="form-control form-control-sm mandatory@(Invalid("Address"))">@input.Address</textarea>
+            @if (Error("Address") is { } ea) { <div class="invalid-feedback">@ea</div> }
+        </div>
+        @{ await Select("CityId", "City", input.CityId, lists.Cities); }
+        @{ await Text("Pin", "Pin", input.Pin, required: true, max: 6); }
+        @{ await Select("StateId", "State", input.StateId, lists.States); }
+        @{ await Select("CountryId", "Country", input.CountryId, lists.Countries); }
+    </div>
+
+    <h2 class="h6">Financial year</h2>
+    <div class="row g-2 mb-3">
+        <div class="col-sm-6 col-lg-4">
+            <label for="c-FinanceTagId" class="form-label small mb-1">Finance Tag *</label>
+            <select id="c-FinanceTagId" name="Input.FinanceTagId" class="form-select form-select-sm mandatory@(Invalid("FinanceTagId"))">
+                <option value="0">Select...</option>
+                @foreach (var y in lists.FinancialYears)
+                {
+                    <option value="@y.Id" selected="@(y.Id == input.FinanceTagId)" data-from="@D(y.Start)" data-to="@D(y.End)">@y.Name</option>
+                }
+            </select>
+            @if (Error("FinanceTagId") is { } ef) { <div class="invalid-feedback">@ef</div> }
+        </div>
+        <div class="col-6 col-lg-2">
+            <label for="c-from" class="form-label small mb-1">From</label>
+            <input id="c-from" class="form-control form-control-sm" value="@D(year?.Start)" readonly tabindex="-1" />
+        </div>
+        <div class="col-6 col-lg-2">
+            <label for="c-to" class="form-label small mb-1">To</label>
+            <input id="c-to" class="form-control form-control-sm" value="@D(year?.End)" readonly tabindex="-1" />
+        </div>
+    </div>
+
+    <h2 class="h6">GST registration</h2>
+    <div class="row g-2 mb-3">
+        @{ await Select("TaxpayerId", "Taxpayer Type", input.TaxpayerId, lists.Taxpayers); }
+        @{ await Select("BusinessTypeId", "Business Type", input.BusinessTypeId, lists.BusinessTypes); }
+        @{ await Text("Gstin", "GSTIN", input.Gstin, max: 15, hint: "15 characters (not for unregistered)"); }
+        <div class="col-sm-6 col-lg-4">
+            <label for="c-GstDate" class="form-label small mb-1">GSTIN Registration Date</label>
+            <input id="c-GstDate" name="Input.GstDate" type="date" value="@input.GstDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        @{ await Text("Turnover", "Previous Financial Year Turn Over", input.Turnover, required: true, max: 20); }
+        @{ await Text("Pan", "PAN", input.Pan, required: true, max: 10); }
+    </div>
+
+    <h2 class="h6">Contact</h2>
+    <div class="row g-2 mb-3">
+        @{ await Text("Email", "Company Email", input.Email, required: true, max: 200, type: "email"); }
+        @{ await Text("CountryCode", "Country Code", input.CountryCode, required: true, max: 10, hint: "91"); }
+        @{ await Text("Mobile", "Mobile No", input.Mobile, required: true, max: 10); }
+        @{ await Text("Extn", "Extn", input.Extn, max: 50); }
+        @{ await Text("Phone", "Phone", input.Phone, max: 50); }
+        @{ await Text("Website", "Website", input.Website, max: 200); }
+    </div>
+
+    <h2 class="h6">Password</h2>
+    <p class="small text-muted mb-1">The company password is also the Administrator's. Leave both empty to keep the current one.</p>
+    <div class="row g-2 mb-3">
+        @{ await Text("Password", "New Password", null, max: 50, type: "password"); }
+        @{ await Text("ConfirmPassword", "Confirm Password", null, max: 50, type: "password"); }
+    </div>
+
+    <h2 class="h6">Logo</h2>
+    <div class="d-flex flex-wrap align-items-start gap-3 mb-3">
+        @if (Model.HasLogo)
+        {
+            <img src="@Url.Action("Logo", "Home", new { c = DateTime.Now.Ticks })" alt="Company logo" class="border rounded" style="max-height:6rem;max-width:12rem" />
+        }
+        <div>
+            <input name="logo" type="file" accept=".png,.jpg,.jpeg,.gif,.bmp,image/*" class="form-control form-control-sm@(ViewData.ModelState.TryGetValue("Logo", out var le) && le.Errors.Count > 0 ? " is-invalid" : "")" style="max-width:22rem" />
+            @Html.ValidationMessage("Logo", new { @class = "text-danger small" })
+            <div class="form-check mt-1">
+                <input id="c-RemoveLogo" name="Input.RemoveLogo" type="checkbox" value="true" class="form-check-input" />
+                <label for="c-RemoveLogo" class="form-check-label small">Remove (back to the Manishee logo)</label>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+    // cmb_city: picking a city selects its state (GetStateUsingCity); the Finance Tag shows its dates.
+    (function () {
+        const cityStates = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(lists.CityStates.ToDictionary(k => k.Key.ToString(), v => v.Value)));
+        const city = document.getElementById("c-CityId"), state = document.getElementById("c-StateId");
+        city.addEventListener("change", () => { const s = cityStates[city.value]; if (s) state.value = String(s); });
+        const tag = document.getElementById("c-FinanceTagId");
+        tag.addEventListener("change", () => {
+            const o = tag.selectedOptions[0];
+            document.getElementById("c-from").value = o ? o.dataset.from || "" : "";
+            document.getElementById("c-to").value = o ? o.dataset.to || "" : "";
+        });
+    })();
+</script>

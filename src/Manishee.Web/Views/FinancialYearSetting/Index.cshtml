@@ -1,0 +1,134 @@
+@model Manishee.Web.Controllers.FinancialYearSettingViewModel
+@{
+    // frm_fsetting: Voucher Name + Fincial Year load the numbering; Voucher No, Prefix, Suffix, Billwise Adjustment, and the
+    // Cost Center grid when each cost center numbers on its own.
+    var input = Model.Input;
+    var chosen = input.VoucherType > 0 && input.YearId > 0;
+    var adjustments = Manishee.Services.Settings.FinancialYearSettingService.Adjustments;
+    string Error(string key) => ViewData.ModelState.TryGetValue("Input." + key, out var e) && e.Errors.Count > 0 ? e.Errors[0].ErrorMessage : "";
+}
+
+<div class="voucher-titlebar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("FinancialYearSetting")" />FinancialYear Setting</h1>
+    <div class="d-flex gap-2">
+        @if (chosen)
+        {
+            <button type="submit" form="fy-form" class="btn btn-primary">Save</button>
+        }
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Close</a>
+    </div>
+</div>
+
+@* Choosing either box reloads the page with that voucher type's numbering for the year. *@
+<form method="get" asp-action="Index" id="fy-choose" class="row g-3 mb-3 compact-form">
+    <div class="col-md-5 col-lg-4">
+        <label for="fy-type" class="form-label">Voucher Name</label>
+        <select id="fy-type" name="type" class="form-select" onchange="this.form.requestSubmit()">
+            <option value="0">-- Select --</option>
+            @foreach (var v in Model.VoucherTypes)
+            {
+                <option value="@v.Id" selected="@(v.Id == input.VoucherType)">@v.Name</option>
+            }
+        </select>
+        <span class="text-danger small">@Error("VoucherType")</span>
+    </div>
+    <div class="col-md-5 col-lg-4">
+        <label for="fy-year" class="form-label">Fincial Year</label>
+        <select id="fy-year" name="year" class="form-select" onchange="this.form.requestSubmit()">
+            @foreach (var y in Model.Years)
+            {
+                <option value="@y.Id" selected="@(y.Id == input.YearId)">@y.Name</option>
+            }
+        </select>
+        <span class="text-danger small">@Error("YearId")</span>
+    </div>
+    <noscript><div class="col-auto align-self-end"><button type="submit" class="btn btn-outline-secondary">Get</button></div></noscript>
+</form>
+
+@if (!chosen)
+{
+    <p class="text-muted">Choose a voucher name and a financial year.</p>
+}
+else
+{
+    <form method="post" asp-action="Index" id="fy-form">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <input type="hidden" name="Input.VoucherType" value="@input.VoucherType" />
+        <input type="hidden" name="Input.YearId" value="@input.YearId" />
+        <input type="hidden" name="Input.Id" value="@input.Id" />
+        <div class="row g-3">
+            <div class="col-md-6 col-lg-3">
+                <label for="fy-vno" class="form-label">Voucher No</label>
+                <input id="fy-vno" name="Input.VoucherNo" value="@input.VoucherNo" maxlength="100" class="form-control" />
+                <span class="text-danger small">@Error("VoucherNo")</span>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label for="fy-prefix" class="form-label">Prefix</label>
+                <input id="fy-prefix" name="Input.Prefix" value="@input.Prefix" maxlength="10" class="form-control" />
+                <span class="text-danger small">@Error("Prefix")</span>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label for="fy-suffix" class="form-label">Suffix</label>
+                <input id="fy-suffix" name="Input.Suffix" value="@input.Suffix" maxlength="10" class="form-control" />
+                <span class="text-danger small">@Error("Suffix")</span>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label for="fy-adjust" class="form-label">Billwise Adjustment</label>
+                <select id="fy-adjust" name="Input.BillwiseAdjustment" class="form-select">
+                    <option value="-1"></option>
+                    @for (var i = 0; i < adjustments.Count; i++)
+                    {
+                        <option value="@i" selected="@(i == input.BillwiseAdjustment)">@adjustments[i]</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <p class="small text-muted mt-2 mb-3">Spaces are removed from the voucher number, prefix and suffix.</p>
+
+        <div class="form-check form-switch mb-2">
+            <input id="fy-cc" name="Input.CostCenterNumbering" type="checkbox" value="true" class="form-check-input" checked="@input.CostCenterNumbering"
+                   data-bs-toggle="collapse" data-bs-target="#fy-cc-grid" aria-controls="fy-cc-grid" aria-expanded="@(input.CostCenterNumbering ? "true" : "false")" />
+            <label for="fy-cc" class="form-check-label">Cost Center</label>
+        </div>
+        <div id="fy-cc-grid" class="collapse @(input.CostCenterNumbering ? "show" : "")">
+            @if (input.CostCenters.Count == 0)
+            {
+                <p class="text-muted small">No cost centers.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle" aria-label="Cost center numbering">
+                        <thead class="table-light">
+                            <tr><th class="small">SNo</th><th class="small">CostCenter</th><th class="small">VoucherNo</th><th class="small">Prefix</th><th class="small">Suffix</th><th class="small">BillWise_Adjustment</th></tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < input.CostCenters.Count; i++)
+                            {
+                                var c = input.CostCenters[i];
+                                <tr>
+                                    <td class="text-muted">@(i + 1)</td>
+                                    <td>
+                                        @c.CostCenter
+                                        <input type="hidden" name="Input.CostCenters[@i].CostCenterId" value="@c.CostCenterId" />
+                                    </td>
+                                    <td><input name="Input.CostCenters[@i].VoucherNo" value="@c.VoucherNo" maxlength="100" class="form-control form-control-sm" aria-label="Voucher no for @c.CostCenter" /><span class="text-danger small">@Error($"CostCenters[{i}].VoucherNo")</span></td>
+                                    <td><input name="Input.CostCenters[@i].Prefix" value="@c.Prefix" maxlength="10" class="form-control form-control-sm" aria-label="Prefix for @c.CostCenter" /><span class="text-danger small">@Error($"CostCenters[{i}].Prefix")</span></td>
+                                    <td><input name="Input.CostCenters[@i].Suffix" value="@c.Suffix" maxlength="10" class="form-control form-control-sm" aria-label="Suffix for @c.CostCenter" /><span class="text-danger small">@Error($"CostCenters[{i}].Suffix")</span></td>
+                                    <td>
+                                        <select name="Input.CostCenters[@i].BillwiseAdjustment" class="form-select form-select-sm" aria-label="Billwise adjustment for @c.CostCenter">
+                                            @for (var a = 0; a < adjustments.Count; a++)
+                                            {
+                                                <option value="@a" selected="@(a == c.BillwiseAdjustment)">@adjustments[a]</option>
+                                            }
+                                        </select>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </form>
+}

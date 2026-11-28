@@ -1,0 +1,34 @@
+@model CurrencyInput
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" autofocus />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="Code" class="form-label"></label>
+        <input asp-for="Code" class="form-control" />
+        <span asp-validation-for="Code" class="text-danger"></span>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="Symbol" class="form-label"></label>
+        <input asp-for="Symbol" class="form-control" />
+        <span asp-validation-for="Symbol" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="Change" class="form-label"></label>
+        <input asp-for="Change" class="form-control" placeholder="e.g. Paise" />
+        <span asp-validation-for="Change" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="AccDecimal" class="form-label"></label>
+        <input asp-for="AccDecimal" class="form-control" type="number" min="0" max="6" step="1" />
+        <span asp-validation-for="AccDecimal" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="ConversionRate" class="form-label"></label>
+        <input asp-for="ConversionRate" class="form-control" type="number" min="0" step="any" />
+        <span asp-validation-for="ConversionRate" class="text-danger"></span>
+    </div>
+</div>

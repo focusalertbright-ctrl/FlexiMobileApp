@@ -1,0 +1,182 @@
+@model Manishee.Web.Controllers.StockReconciliationViewModel
+@using Manishee.Domain.Reports
+@{
+    // frm_stock_reconcilation: Product (or group), Warehouse (warehouse-wise stock only), Date; Load lists each product's
+    // stock on the date. Type (or Import from Excel) the physical stock; Difference = physical − stock. Save writes a Stock
+    // Excess / Stock Shortage voucher for each difference; Export downloads the grid.
+    var options = Model.Options;
+    var report = Model.Report;
+    var lines = report?.Lines ?? [];
+    var ww = options.WarehouseWise;
+    var productName = options.Products.FirstOrDefault(p => p.Id == Model.ProductId)?.Name;
+    var warehouseName = options.Warehouses.FirstOrDefault(w => w.Id == Model.WarehouseId)?.Name;
+    string N(double v) => StockReports.Format(v);
+    string Physical(StockReconciliationLine l) => Model.Physical.TryGetValue(StockReports.Key(l), out var p) && double.IsFinite(p)
+        ? p.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <div>
+        <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@("StockReconciliation")" />Stock Reconciliation</h1>
+        @if (report is not null)
+        {
+            <div class="text-muted small">Selected Product Is: @productName@(warehouseName is not null ? $" · Selected Warehouse Is: {warehouseName}" : "") · as on @Model.AsOn.ToString("dd-MM-yyyy") · @lines.Count product(s)</div>
+        }
+    </div>
+    <div class="d-flex gap-2 d-print-none">
+        @if (report is not null && lines.Count > 0)
+        {
+            <button type="submit" form="recon-form" class="btn btn-sm btn-primary" id="recon-save">Save</button>
+            <div class="dropdown">
+                <button type="button" class="btn btn-sm btn-outline-secondary btn-icon dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"
+                        title="Export" aria-label="Export">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Export)</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    @foreach (var (f, label) in new[] { ("xlsx", "Excel (.xlsx)"), ("pdf", "PDF"), ("csv", "CSV") })
+                    {
+                        <li><button type="submit" form="recon-form" class="dropdown-item" formaction="@Url.Content($"~/Reports/Stock/Reconciliation/Export?format={f}")" formnovalidate data-export>@label</button></li>
+                    }
+                </ul>
+            </div>
+        }
+        <a asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-secondary btn-with-icon" title="Close">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Cancel)Close</a>
+    </div>
+</div>
+
+<form method="get" action="@Url.Content("~/Reports/Stock/Reconciliation")" class="report-filters border rounded p-2 mb-3 d-print-none">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-6 col-lg-4">
+            <label for="filter-product" class="form-label small mb-1">Product Name</label>
+            <select id="filter-product" name="product" class="form-select form-select-sm" data-searchable>
+                <option value="0">(select)</option>
+                @foreach (var o in options.Products)
+                {
+                    <option value="@o.Id" selected="@(o.Id == Model.ProductId)">@(o.IsGroup ? o.Name + " (group)" : o.Name)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <label for="filter-warehouse" class="form-label small mb-1">Warehouse</label>
+            <select id="filter-warehouse" name="warehouse" class="form-select form-select-sm" data-searchable disabled="@(!ww)"
+                    title="@(ww ? null : "Stock is not kept warehouse-wise (Inventory Settings)")">
+                <option value="0">(select)</option>
+                @foreach (var o in options.Warehouses)
+                {
+                    <option value="@o.Id" selected="@(o.Id == Model.WarehouseId)">@(o.IsGroup ? o.Name + " (group)" : o.Name)</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-lg-2">
+            <label for="filter-date" class="form-label small mb-1">Date</label>
+            <input id="filter-date" name="asOn" type="date" value="@Model.AsOn.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div class="col-6 col-lg-1">
+            <button type="submit" class="btn btn-sm btn-primary w-100">Load</button>
+        </div>
+    </div>
+</form>
+
+@if (Model.Error is not null)
+{
+    <div class="alert alert-warning" role="alert">@Model.Error</div>
+}
+@if (Model.Saved.Count > 0)
+{
+    <div class="alert alert-success" role="status">
+        Saved:
+        @foreach (var (s, i) in Model.Saved.Select((s, i) => (s, i)))
+        {
+            <text>@(i > 0 ? ", " : "")<a href="@Url.Action("Details", s.Controller, new { id = s.Id })">@s.Type @s.Number</a> (@s.Product)</text>
+        }
+    </div>
+}
+
+@if (report is null)
+{
+    if (Model.Error is null)
+    {
+        <div class="alert alert-info" role="status">Select the product and the date, and click Load.</div>
+    }
+}
+else if (lines.Count == 0)
+{
+    <div class="alert alert-info" role="status">No stock for @productName on @Model.AsOn.ToString("dd-MM-yyyy").</div>
+}
+else
+{
+    <form method="post" action="@Url.Content("~/Reports/Stock/Reconciliation")" id="recon-form" autocomplete="off">
+        <input type="hidden" name="product" value="@Model.ProductId" />
+        <input type="hidden" name="warehouse" value="@Model.WarehouseId" />
+        <input type="hidden" name="asOn" value="@Model.AsOn.ToString("yyyy-MM-dd")" />
+        <div class="table-responsive report-table">
+            <table class="table table-sm table-bordered align-middle mb-0" id="recon">
+                <thead class="table-light small">
+                    <tr>
+                        <th>Sno</th><th>Product Name</th>
+                        @if (ww) { <th>Warehouse Name</th> }
+                        <th>Unit</th><th class="text-end">Stock In Manishee</th><th class="text-end" style="width:10rem">Physical Stock</th>
+                        <th class="text-end">Difference</th><th class="text-end">Avg Rate</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in lines)
+                    {
+                        var key = StockReports.Key(l);
+                        var p = Physical(l);
+                        <tr>
+                            <td class="small">@l.Sno</td><td>@l.ProductName</td>
+                            @if (ww) { <td>@l.Warehouse</td> }
+                            <td>@l.Unit</td>
+                            <td class="text-end text-nowrap stock" data-stock="@System.Math.Round(l.StockInManishee, 2).ToString(System.Globalization.CultureInfo.InvariantCulture)">@N(l.StockInManishee)</td>
+                            <td><input name="physical[@key]" value="@p" class="form-control form-control-sm text-end physical" inputmode="decimal" aria-label="Physical stock of @l.ProductName" /></td>
+                            <td class="text-end text-nowrap difference">@(p.Length > 0 && double.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pv) ? N(StockReports.Difference(l, pv)) : "")</td>
+                            <td class="text-end text-nowrap">@N(l.AvgRate)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </form>
+
+    <form method="post" action="@Url.Content("~/Reports/Stock/Reconciliation/Import")" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2 mt-3 d-print-none" id="recon-import">
+        <input type="hidden" name="product" value="@Model.ProductId" />
+        <input type="hidden" name="warehouse" value="@Model.WarehouseId" />
+        <input type="hidden" name="asOn" value="@Model.AsOn.ToString("yyyy-MM-dd")" />
+        <label for="recon-file" class="small text-muted mb-0">Import physical stock (Excel with "Product Name" and "Physical Stock" columns)</label>
+        <input id="recon-file" name="file" type="file" accept=".xls,.xlsx" class="form-control form-control-sm w-auto" required />
+        <button type="submit" class="btn btn-sm btn-outline-secondary">Import</button>
+    </form>
+    <p class="small text-muted mt-3">
+        Save creates a Stock Excess voucher for each product with more physical stock than in Manishee, and a Stock Shortage
+        voucher for each with less, dated @Model.AsOn.ToString("dd-MM-yyyy") with the narration "Stock Reconciliation". Rows left
+        empty are not saved.
+    </p>
+
+    <script>
+        (function () {
+            // dgv_repsetting_CellEndEdit: Difference = physical − stock, two decimals (en-IN).
+            const fmt = v => v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const table = document.getElementById("recon");
+            table.addEventListener("input", e => {
+                if (!e.target.classList.contains("physical")) return;
+                const tr = e.target.closest("tr");
+                const v = parseFloat(e.target.value.replace(/,/g, ""));
+                const stock = parseFloat(tr.querySelector(".stock").dataset.stock);
+                tr.querySelector(".difference").textContent = isFinite(v) ? fmt(Math.round((v - stock) * 100) / 100) : "";
+            });
+            // The typed values ride along with Import, so importing keeps what was typed for products not in the file.
+            document.getElementById("recon-import").addEventListener("submit", e => {
+                table.querySelectorAll(".physical").forEach(i => {
+                    if (!i.value) return;
+                    const h = document.createElement("input");
+                    h.type = "hidden"; h.name = i.name; h.value = i.value;
+                    e.target.appendChild(h);
+                });
+            });
+            const save = document.getElementById("recon-save");
+            if (save) save.addEventListener("click", e => {
+                const n = [...table.querySelectorAll(".physical")].filter(i => i.value.trim()).length;
+                if (!window.confirm(`Save Stock Excess / Shortage vouchers for ${n} product(s)?`)) e.preventDefault();
+            });
+        })();
+    </script>
+}

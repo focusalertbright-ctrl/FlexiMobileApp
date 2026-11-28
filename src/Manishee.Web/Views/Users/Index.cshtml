@@ -1,0 +1,55 @@
+@model IReadOnlyList<UserRecord>
+@{
+    ViewData["Title"] = "Users";
+    ViewData["Compact"] = true;
+    var search = ViewData["Search"] as string;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0 title-with-icon"><partial name="_ScreenIcon" model="@(ViewContext.RouteData.Values["controller"]?.ToString() ?? "")" />Users</h1>
+    <a asp-action="Create" class="btn btn-primary btn-with-icon">@Html.Raw(Manishee.Web.Infrastructure.ToolbarIcons.Add)New User</a>
+</div>
+
+<form method="get" class="row g-2 mb-3" role="search">
+    <div class="col-sm-6 col-md-4">
+        <label for="q" class="visually-hidden">Search</label>
+        <input id="q" name="q" value="@search" class="form-control" placeholder="Name starts with..." autofocus />
+    </div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">No users found.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+                <tr><th>Name</th><th>Role</th><th>Email</th><th>Mobile</th><th>Status</th><th class="text-end"><span class="visually-hidden">Actions</span></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    <tr>
+                        <td>@u.Name</td>
+                        <td>@(u.Id == 1 ? "All rights" : u.RoleName.Length > 0 ? u.RoleName : "(none)")</td>
+                        <td>@u.Email</td>
+                        <td>@(u.Mobile.Length > 0 ? $"{u.CountryCode} {u.Mobile}" : "")</td>
+                        <td>@if (u.IsBlocked) { <span class="badge text-bg-secondary">Blocked</span> } else { <span class="badge text-bg-success">Active</span> }</td>
+                        @* Icon-only actions, as in the registers and masters: the administrator's row is view-only for others. *@
+                        @{ var viewOnly = u.Id == 1 && CurrentUser.UserId != 1; var action = viewOnly ? "View" : "Edit"; }
+                        <td class="text-end text-nowrap row-actions">
+                            <a asp-action="Edit" asp-route-id="@u.Id" class="row-action" title="@action @u.Name" aria-label="@action @u.Name">@Html.Raw(viewOnly ? Manishee.Web.Infrastructure.RowIcons.View : Manishee.Web.Infrastructure.RowIcons.Edit)</a>
+                            @if (u.Id != 1 && u.Id != CurrentUser.UserId)
+                            {
+                                <a asp-action="Delete" asp-route-id="@u.Id" class="row-action row-action-danger" title="Delete @u.Name" aria-label="Delete @u.Name">@Html.Raw(Manishee.Web.Infrastructure.RowIcons.Delete)</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
