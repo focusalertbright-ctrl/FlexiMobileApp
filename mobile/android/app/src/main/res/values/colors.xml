@@ -4,6 +4,8 @@
     <color name="brand_deep">#3730A3</color>
     <color name="brand">#4F46E5</color>
     <color name="accent">#0EA5E9</color>
-    <!-- Behind the logo mark (launcher icon, splash). -->
+    <!-- Behind the logo on the launch screens (splash). -->
+    <!-- The app icon's background (adaptive icon); the launch screens use logo_background. -->
+    <color name="icon_background">#FFFFFF</color>
     <color name="logo_background">#080C0D</color>
 </resources>
