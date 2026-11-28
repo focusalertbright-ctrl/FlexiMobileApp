@@ -5,5 +5,5 @@
     <color name="brand">#4F46E5</color>
     <color name="accent">#0EA5E9</color>
     <!-- Behind the logo mark (launcher icon, splash). -->
-    <color name="logo_background">#FFFFFF</color>
+    <color name="logo_background">#080C0D</color>
 </resources>

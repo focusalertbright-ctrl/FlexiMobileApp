@@ -79,7 +79,7 @@ class _Splash extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const AppLogo(size: 88),
+                  const AppLogo(size: 136),
                   const SizedBox(height: 16),
                   Text(appName, style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 24),

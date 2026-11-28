@@ -152,6 +152,8 @@ void main() {
   testWidgets('sign-up asks only the company name', (tester) async {
     await tester.pumpWidget(app(FakeCompanyRepository([alpha]), user: null));
     await tester.pumpAndSettle();
+    // Under the logo: scrolled to on a short screen.
+    await tester.ensureVisible(find.text('New user? Create an account'));
     await tester.tap(find.text('New user? Create an account'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('company-name')), findsOneWidget);
