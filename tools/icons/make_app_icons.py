@@ -13,10 +13,9 @@ A logo drawn on a dark background (with its name under the mark) is used whole i
 
     python tools/icons/make_app_icons.py --dark "E:\\Utility2018\\Flexi Important Files\\logos\\Logo\\FlexiMobileApp.png"
 
-Every file then gets the whole picture on that background's colour (its corner pixel), larger than a bare mark so its
-text stays readable; the themed icon is the picture's light parts in white. The background colour is also set as
-logo_background (Android launch screen and Android 12 splash) and the iOS launch screen's; the app icons are on
-white (the adaptive icon's background is @color/icon_background).
+The picture is lifted off its dark background onto white (light letters recoloured so they read on white), larger
+than a bare mark so its text stays readable. The launch screens and the in-app logo show it whole; the app icons
+leave out the tagline under the name. logo_background, icon_background and the iOS launch screen become white.
 """
 import re
 import sys
@@ -107,29 +106,29 @@ def old_centre(im, silhouette=False):
     return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
 
 
-# (glob, kind, picture side as a share of the canvas) for --dark. The app icons (plate, white, and the adaptive
-# foreground 'lmark' over a white background) show the picture lifted off its dark background onto white; the launch
-# screens keep it on the dark colour.
+# (glob, kind, picture side as a share of the canvas) for --dark: 'mark' (launch screens, in-app logo) is the whole
+# picture on transparency over white; 'lmark' (adaptive foreground), plate, white and mono are the app icon, without
+# the tagline.
 DARK_TARGETS = [
     (f'{RES}/drawable-*/splash_icon.png', 'mark', .62),
     (f'{RES}/drawable-*/splash_logo.png', 'mark', .96),
-    (f'{RES}/mipmap-*/ic_launcher_foreground.png', 'lmark', .56),
-    (f'{RES}/mipmap-*/ic_launcher_monochrome.png', 'mono', .56),
-    (f'{RES}/mipmap-*/ic_launcher.png', 'plate', .80),
+    (f'{RES}/mipmap-*/ic_launcher_foreground.png', 'lmark', .54),
+    (f'{RES}/mipmap-*/ic_launcher_monochrome.png', 'mono', .54),
+    (f'{RES}/mipmap-*/ic_launcher.png', 'plate', .76),
     ('assets/images/app_logo.png', 'mark', .96),
-    (f'{IOS}/AppIcon.appiconset/*.png', 'white', .80),
+    (f'{IOS}/AppIcon.appiconset/*.png', 'white', .76),
     (f'{IOS}/LaunchImage.imageset/*.png', 'mark', .96),
     ('web/favicon.png', 'plate', .86),
-    ('web/icons/Icon-192.png', 'plate', .80),
-    ('web/icons/Icon-512.png', 'plate', .80),
-    ('web/icons/Icon-maskable-*.png', 'white', .62),
+    ('web/icons/Icon-192.png', 'plate', .76),
+    ('web/icons/Icon-512.png', 'plate', .76),
+    ('web/icons/Icon-maskable-*.png', 'white', .60),
 ]
 
 
-def on_white(pic, bg):
-    """The dark picture lifted onto transparency for a white icon: the mark keeps its colours; in the name under it
-    the light first word turns dark slate and the second word cyan (light letters vanish on white), the glow is
-    dropped; the tagline keeps its colour."""
+def on_white(pic, bg, tagline=True):
+    """The dark picture lifted onto transparency for a white background: the mark keeps its colours; in the name under
+    it the light first word turns dark slate and the second word cyan (light letters vanish on white), the glow is
+    dropped; the tagline keeps its colour, or is left out (trimmed)."""
     w, h = pic.size
     px = pic.load()
     lit = lambda x, y: max(px[x, y][:3]) > 120
@@ -155,6 +154,8 @@ def on_white(pic, bg):
         for x in range(w):
             r, g, b = px[x, y][:3]
             d = max(r - bg[0], g - bg[1], b - bg[2])
+            if not tagline and y >= tag_top:
+                break
             first, second = name_top <= y < tag_top and x < split, name_top <= y < tag_top and x >= split
             a = max(0, min(255, round((d - (70 if second else 25)) * 3)))
             if a == 0:
@@ -167,7 +168,7 @@ def on_white(pic, bg):
                 k = min(1, d / 200)
                 c = tuple(max(0, min(255, round((v - (1 - k) * bv) / k))) for v, bv in zip((r, g, b), bg))
             op[x, y] = (*c, a)
-    return out
+    return out.crop(out.getchannel('A').getbbox())
 
 
 def main_dark(logo):
@@ -181,16 +182,16 @@ def main_dark(logo):
     pad = round(.03 * max(x1 - x0, y1 - y0))
     pic = Image.new('RGBA', (x1 - x0 + 2 * pad, y1 - y0 + 2 * pad), (*bg, 255))
     pic.paste(src.crop((x0, y0, x1, y1)), (pad, pad))
-    # Themed icon: the light parts as white.
-    mono = Image.new('RGBA', pic.size)
-    mono.putdata([(255, 255, 255, max(0, min(255, round((max(r, g, b) - max(bg) - 30) * 2.2)))) for r, g, b, _ in pic.getdata()])
-    light = on_white(pic, bg)
+    light, icon = on_white(pic, bg), on_white(pic, bg, tagline=False)
+    # Themed icon: the icon's shape in white.
+    mono = Image.new('RGBA', icon.size, (255, 255, 255, 0))
+    mono.putalpha(icon.getchannel('A'))
     done = 0
     for pattern, kind, share in DARK_TARGETS:
         for path in sorted(ROOT.glob(pattern)):
             old = Image.open(path)
             w, h = old.size
-            piece = fitted(mono if kind == 'mono' else light if kind in ('lmark', 'plate', 'white') else pic, min(w, h) * share)
+            piece = fitted(mono if kind == 'mono' else icon if kind in ('lmark', 'plate', 'white') else light, min(w, h) * share)
             at = (round(w / 2 - piece.width / 2), round(h / 2 - piece.height / 2))
             if kind == 'plate':
                 canvas = Image.new('RGBA', (w, h), (255, 255, 255, 255))
@@ -207,16 +208,14 @@ def main_dark(logo):
             out.save(path, optimize=True)
             done += 1
             print(f'{kind:5} {w}x{h}  {path.relative_to(ROOT)}')
-    hexa = '#%02X%02X%02X' % bg
     colors = ROOT / RES / 'values/colors.xml'
-    colors.write_text(re.sub(r'(<color name="logo_background">)#[0-9A-Fa-f]{6}(</color>)', rf'\g<1>{hexa}\g<2>', colors.read_text(encoding='utf-8')),
-                      encoding='utf-8')
+    colors.write_text(re.sub(r'(<color name="(?:logo|icon)_background">)#[0-9A-Fa-f]{6}(</color>)', r'\g<1>#FFFFFF\g<2>',
+                             colors.read_text(encoding='utf-8')), encoding='utf-8')
     board = ROOT / 'ios/Runner/Base.lproj/LaunchScreen.storyboard'
-    r, g, b = (round(c / 255, 4) for c in bg)
     board.write_text(re.sub(r'<color key="backgroundColor" red="[^"]*" green="[^"]*" blue="[^"]*"',
-                            f'<color key="backgroundColor" red="{r}" green="{g}" blue="{b}"', board.read_text(encoding='utf-8')),
+                            '<color key="backgroundColor" red="1" green="1" blue="1"', board.read_text(encoding='utf-8')),
                      encoding='utf-8')
-    print(f'{done} files; background {hexa}')
+    print(f'{done} files; launch screens and icons on white')
 
 
 def main(logo):

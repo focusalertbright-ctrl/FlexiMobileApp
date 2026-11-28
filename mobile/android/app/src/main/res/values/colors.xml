@@ -7,5 +7,5 @@
     <!-- Behind the logo on the launch screens (splash). -->
     <!-- The app icon's background (adaptive icon); the launch screens use logo_background. -->
     <color name="icon_background">#FFFFFF</color>
-    <color name="logo_background">#080C0D</color>
+    <color name="logo_background">#FFFFFF</color>
 </resources>
