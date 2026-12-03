@@ -19,8 +19,9 @@ PdfPageFormat posRollFormat(PosPaper paper) {
 }
 
 /// A POS bill on a thermal roll (3, 4 or 5 inch): the shop, the bill and customer, each item ("Tomato (salt high)":
-/// its remarks in brackets after it; its description under it) with quantity × rate and amount, the taxes, the net and
-/// the net in words (italic, in brackets), how it
+/// its remarks in brackets after it; its description under it) with quantity × rate and amount (a discounted item: its
+/// price, "Less: Disc 10%" and the item total), the item and bill discounts as "Less:" rows, the taxes, the net and
+/// the net in words (italic, in brackets), a boxed "You saved Rs. ..." when anything was discounted, how it
 /// was paid, the change, and the points earned with the customer's points balance on one line.
 /// Laid out on a background isolate. Another voucher on a roll (an Estimation) gives its own [heading] and
 /// [numberLabel], and no [closing] line. [logo]: the company's logo, above its name.
@@ -85,23 +86,42 @@ Future<Uint8List> _posReceiptPdf(PrintedVoucher v, PosPaper paper,
         pw.Text(productWithRemarks(l.product, l.extras), style: bold),
         if (l.description.isNotEmpty && l.description != l.product) pw.Text(l.description, style: small),
         for (final text in extraLines(l.extras)) pw.Text(text, style: small),
-        row('  ${quantity(l.quantity)}${l.unit.isEmpty ? '' : ' ${l.unit}'} x ${money(l.rate)}${l.gstRate == 0 ? '' : '  (GST ${quantity(l.gstRate)}%)'}',
-            money(l.total)),
-        if (l.discount != 0) row('  Discount', '-${money(l.discount.abs())}', style: small),
+        if (l.discount == 0)
+          row('  ${quantity(l.quantity)}${l.unit.isEmpty ? '' : ' ${l.unit}'} x ${money(l.rate)}${l.gstRate == 0 ? '' : '  (GST ${quantity(l.gstRate)}%)'}',
+              money(l.total))
+        else ...[
+          // A discounted item: its price, the discount taken off it, and what it comes to.
+          row('  ${quantity(l.quantity)}${l.unit.isEmpty ? '' : ' ${l.unit}'} x ${money(l.rate)}', money(l.gross)),
+          row('  Less: ${l.discountLabel}', '-${money(l.discount.abs())}', style: bold),
+          row('  Item total${l.gstRate == 0 ? '' : ' (GST ${quantity(l.gstRate)}%)'}', money(l.total)),
+        ],
       ],
       dashes(),
       row('Items: ${v.lines.length}', 'Qty: ${quantity(v.lines.fold<double>(0, (t, l) => t + l.quantity))}', style: small),
+      if (v.lineDiscount > 0) ...[
+        row('Total before discount', money(v.lines.fold<double>(0, (t, l) => t + l.gross))),
+        row('Less: Item discount', '-${money(v.lineDiscount)}', style: bold),
+      ],
       row('Taxable value', money(v.total('taxable'))),
       if (v.total('cgst') != 0) row('CGST', money(v.total('cgst'))),
       if (v.total('sgst') != 0) row('SGST', money(v.total('sgst'))),
       if (v.total('igst') != 0) row('IGST', money(v.total('igst'))),
       if (v.total('cess') != 0) row('Cess', money(v.total('cess'))),
-      for (final (label, value) in deductions) row(label, money(value)),
+      for (final (label, value) in deductions)
+        isDiscountLabel(label) ? row('Less: ${v.footerLabel(label)}', '-${money(value.abs())}', style: bold) : row(label, money(value)),
       if (v.total('roundOff') != 0) row('Round off', money(v.total('roundOff'))),
       dashes(),
       row('NET', money(net), style: big),
       // The net in words, right under it, in brackets.
       pw.Text('(${amountInWords(net, currency: v.currency)})', style: small.copyWith(fontStyle: pw.FontStyle.italic), textAlign: pw.TextAlign.right),
+      // What the discounts saved, boxed so it stands out.
+      if (v.savings > 0)
+        pw.Container(
+          margin: const pw.EdgeInsets.only(top: 4),
+          padding: const pw.EdgeInsets.symmetric(vertical: 3),
+          decoration: pw.BoxDecoration(border: pw.Border.all(width: .8)),
+          child: centred('*** ${savingsLine(v)} ***', bold),
+        ),
       dashes(),
       if (payments.isNotEmpty) ...[
         for (final (label, value) in payments) row(label == 'Change' ? 'Change given' : label == 'Credit' ? 'Credit (due)' : label, money(value)),

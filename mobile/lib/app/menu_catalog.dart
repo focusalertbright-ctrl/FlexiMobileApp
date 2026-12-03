@@ -38,6 +38,7 @@ import '../features/security/users_screens.dart';
 import '../features/subscription/payment_report_screen.dart';
 import '../features/subscription/subscription_screens.dart';
 import '../features/support/support_screens.dart';
+import '../features/sales_orders/sales_order_screens.dart';
 import '../features/transactions/domain/voucher_types.dart';
 import '../features/transactions/presentation/voucher_form_screen.dart';
 import '../core/settings/company_settings.dart';
@@ -54,6 +55,7 @@ import '../features/transactions/presentation/account_mode_screen.dart';
       101 => (Icons.assignment_return_outlined, const Color(0xFF0D9488)),
       3101 => (Icons.undo_outlined, const Color(0xFFD97706)),
       3201 => (Icons.request_quote_outlined, const Color(0xFF0284C7)),
+      3301 => (Icons.assignment_outlined, const Color(0xFF4F46E5)),
       3401 => (Icons.local_shipping_outlined, const Color(0xFF9333EA)),
       701 => (Icons.south_west, const Color(0xFF2563EB)),
       3701 => (Icons.north_east, const Color(0xFFDC2626)),
@@ -108,7 +110,7 @@ class MenuSection<T> {
 /// The entries the app makes, by the web's menus.
 const entrySections = [
   MenuSection('Sales', Icons.point_of_sale_outlined, Color(0xFF16A34A),
-      [VoucherTypes.salesInvoice, VoucherTypes.pos, VoucherTypes.salesReturn, VoucherTypes.estimation, VoucherTypes.deliveryNote]),
+      [VoucherTypes.salesInvoice, VoucherTypes.pos, VoucherTypes.salesReturn, VoucherTypes.estimation, VoucherTypes.salesOrder, VoucherTypes.deliveryNote]),
   MenuSection('Purchase', Icons.shopping_cart_outlined, Color(0xFFEA580C), [VoucherTypes.purchaseBill, VoucherTypes.purchaseReturn]),
   MenuSection('Cash & Bank', Icons.account_balance_outlined, Color(0xFF2563EB),
       [VoucherTypes.receipt, VoucherTypes.payment, VoucherTypes.pettyCash, VoucherTypes.journal, VoucherTypes.openingBalance]),
@@ -146,6 +148,14 @@ final posPoints = MenuItem('POS Points Register', Icons.loyalty_outlined, (c) =>
     key: const Key('menu-pos-points'));
 final posSettings = MenuItem('POS Settings', Icons.point_of_sale_outlined, (c) => push(c, const PosSettingsScreen()),
     subtitle: 'Payment accounts, loyalty points, rates with tax', rights: const ['Pos']);
+
+final pendingSalesOrders = MenuItem('Pending Sales Orders', Icons.pending_actions_outlined, (c) => push(c, const PendingSalesOrdersScreen()),
+    subtitle: 'What open orders still have to invoice: line, order, customer or product-wise', color: const Color(0xFF4F46E5),
+    key: const Key('menu-pending-orders'), rights: const ['Sales Order']);
+
+final pendingDelivery = MenuItem('Pending Delivery', Icons.local_shipping_outlined, (c) => push(c, const PendingDeliveryScreen()),
+    subtitle: 'Sales Orders not yet delivered: order or customer-wise, with value and days waiting', color: const Color(0xFFD97706),
+    key: const Key('menu-pending-delivery'), rights: const ['Sales Order']);
 
 final salesAnalysis = MenuItem('Sales Analysis', Icons.insights_outlined, (c) => push(c, const SalesAnalysisScreen()),
     subtitle: 'Top products by value and quantity, profit, groups, least selling, with graphs', color: const Color(0xFF16A34A),
@@ -192,6 +202,8 @@ final reportSections = [
     posBills,
     suspendedPosBills,
     posPoints,
+    pendingSalesOrders,
+    pendingDelivery,
     for (final t in const [VoucherTypes.salesInvoice, VoucherTypes.salesReturn, VoucherTypes.creditNoteFinance, VoucherTypes.estimation, VoucherTypes.deliveryNote])
       register(t),
   ]),
@@ -241,6 +253,8 @@ final companyItems = [
   posSettings,
   MenuItem('Inventory Settings', Icons.tune, (c) => push(c, const InventorySettingsScreen()),
       subtitle: 'Negative stock check, decimals, warehouse stock', rights: const ['InventorySettings']),
+  MenuItem('Supply Chain Settings', Icons.alt_route, (c) => push(c, const SupplyChainSettingsScreen()),
+      subtitle: 'Sales Orders: invoice what is pending, deliver, close', rights: const ['Transaction Settings'], key: const Key('menu-supply-chain')),
   MenuItem('Sales A/c settings', Icons.account_tree_outlined, (c) => push(c, const AccountModeScreen()),
       subtitle: 'Sales / Purchase A/c on the header, on each line, or hidden', rights: const ['Transaction Settings'], key: const Key('menu-account-mode')),
   MenuItem('E-mail settings', Icons.alternate_email, (c) => push(c, const MailSettingsListScreen()),

@@ -96,4 +96,29 @@ void main() {
     expect(posPaymentLabels.contains('Discount'), isFalse);
     expect(posPayment, posPaymentLabels);
   });
+  test('discounts print clearly: Disc % on the line, Less: rows, and what the customer saved', () async {
+    final v = PrintedVoucher.fromJson({
+      'title': 'POS Sales', 'kind': 'inventory', 'number': 'PS-1', 'date': '2026-12-03',
+      'company': {'name': 'Shop'},
+      'lines': [
+        {'product': 'Rice', 'quantity': 2, 'rate': 50, 'gross': 100, 'discount': -10, 'discountRate': 10, 'taxable': 90, 'total': 90},
+        {'product': 'Dal', 'quantity': 1, 'rate': 80, 'gross': 80, 'discount': -6.15, 'discountRate': 7.6923, 'taxable': 73.85, 'total': 73.85},
+      ],
+      'footer': [{'label': 'Discount', 'value': -8, 'rate': 5}, {'label': 'Cash', 'value': 200, 'rate': 0}],
+      'totals': {'taxable': 163.85, 'net': 156},
+    });
+    expect(v.lines.first.discountLabel, 'Disc 10%');
+    expect(v.lines.last.discountLabel, 'Disc', reason: 'a rupee discount turned into an odd % prints no %');
+    expect(v.lineDiscount, closeTo(16.15, 1e-9));
+    expect(v.billDiscount, 8);
+    expect(v.footerLabel('Discount'), 'Discount 5%');
+    expect(savingsLine(v), 'You saved Rs. 24.15 on this bill');
+    expect(isDiscountLabel('Overall Dis'), isTrue);
+    expect(isDiscountLabel('Cash'), isFalse);
+    expect(savingsLine(bill), 'You saved Rs. 10.00 on this bill');
+    for (final paper in [PosPaper.in3, PosPaper.in4, PosPaper.in5]) {
+      expect(String.fromCharCodes((await posReceiptPdf(v, paper)).take(5)), '%PDF-');
+    }
+    expect(String.fromCharCodes((await voucherPdf(VoucherTypes.pos, v)).take(5)), '%PDF-');
+  });
 }

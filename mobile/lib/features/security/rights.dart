@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../company/application/company_providers.dart';
+import '../sales_orders/sales_orders.dart';
 import '../transactions/domain/voucher_types.dart';
 
 // Rights as the desktop and the web keep them (Manishee.Domain/Security/RightsCatalog.cs): a role holds
@@ -114,7 +115,7 @@ String registerRight(VoucherType t) => switch (t.index) {
 
 /// What the signed-in user may do in the company (public.my_access).
 class Access {
-  const Access({this.all = false, this.blocked = false, this.rights = const {}, this.name, this.role, this.userName});
+  const Access({this.all = false, this.blocked = false, this.rights = const {}, this.name, this.role, this.userName, this.off = const {}});
 
   /// The owner, an admin or user 1: everything.
   static const everything = Access(all: true);
@@ -132,7 +133,12 @@ class Access {
   final Set<String> rights;
   final String? name, role, userName;
 
-  bool can(String item, [String action = 'view']) => all || rights.contains(entry(item, action));
+  /// Rights items the company's settings turn off for everyone (Sales Order while Supply Chain Settings have it off).
+  final Set<String> off;
+
+  Access withOff(Set<String> items) => Access(all: all, blocked: blocked, rights: rights, name: name, role: role, userName: userName, off: items);
+
+  bool can(String item, [String action = 'view']) => !off.contains(item) && (all || rights.contains(entry(item, action)));
 
   /// Opening a list or report needs View; a list with Add also opens (to make one).
   bool canOpen(String item) => can(item) || can(item, 'add');
@@ -141,12 +147,16 @@ class Access {
 /// The signed-in user's rights in the locked company. Without an answer (an older server), everything shows and
 /// the server still checks each save.
 final accessProvider = FutureProvider<Access>((ref) async {
+  // Sales Orders show only while Supply Chain Settings turn them on.
+  final orders = ref.watch(supplyChainProvider.future).then((s) => s.salesOrders, onError: (_) => false);
+  Access access;
   try {
     final r = await ref.watch(companyDbProvider).rpc<dynamic>('my_access');
-    return Access.fromJson(Map<String, dynamic>.from(r as Map));
+    access = Access.fromJson(Map<String, dynamic>.from(r as Map));
   } catch (_) {
-    return Access.everything;
+    access = Access.everything;
   }
+  return await orders ? access : access.withOff(const {'Sales Order', 'Sales Order Report'});
 });
 
 /// The rights now known (everything while loading: the server checks saves).

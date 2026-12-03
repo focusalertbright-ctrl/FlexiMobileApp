@@ -109,4 +109,35 @@ void main() {
       expect(find.text(label), findsOneWidget);
     }
   });
+
+  test('Profit & Loss is a tree: sub groups with their totals, each level indented', () {
+    final t = profitAndLossTable([
+      row('INDIRECT EXPENSES', 40, 'Bank charges', -100),
+      row('INDIRECT EXPENSES', 41, 'Shop rent', -5000).withPath(['Office Expenses', 'Rent']),
+      row('INDIRECT EXPENSES', 42, 'Godown rent', -2000).withPath(['Office Expenses', 'Rent']),
+      row('INDIRECT EXPENSES', 43, 'Tea', -300).withPath(['Office Expenses']),
+    ]);
+    expect([for (final r in t.table.rows) (r[0], r[1])], [
+      ('INDIRECT EXPENSES', 7400.0),
+      ('    Bank charges', 100.0),
+      ('    Office Expenses', 7300.0),
+      ('        Tea', 300.0),
+      ('        Rent', 7000.0),
+      ('            Shop rent', 5000.0),
+      ('            Godown rent', 2000.0),
+      ('Total income', 0.0),
+      ('Total expenses', 7400.0),
+    ]);
+    expect(t.emphasis, {0, 2, 4, 7, 8});
+    expect(t.accounts[5], (41, 'Shop rent'));
+  });
+
+  test('the sub groups of an account, up to its primary group', () {
+    // 1 primary (INDIRECT EXPENSES), 2 Office Expenses under it, 3 Rent under 2.
+    final parent = {1: -1, 2: 1, 3: 2}, name = {1: 'INDIRECT EXPENSES', 2: 'Office Expenses', 3: 'Rent'};
+    expect(ReportRepository.subGroupPath(3, parent, name), ['Office Expenses', 'Rent']);
+    expect(ReportRepository.subGroupPath(1, parent, name), isEmpty);
+    expect(ReportRepository.subGroupPath(null, parent, name), isEmpty);
+    expect(ReportRepository.subGroupPath(5, {5: 6, 6: 5}, {5: 'A', 6: 'B'}), isA<List<String>>()); // a loop ends
+  });
 }

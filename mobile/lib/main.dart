@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/app.dart';
 import 'app/brand.dart';
 import 'app/theme.dart';
+import 'core/app_update.dart';
 import 'core/config/env.dart';
 import 'core/network/network.dart';
 import 'core/widgets/app_logo.dart';
@@ -27,6 +28,8 @@ Future<void> main() async {
   }
   // Drawn at once (a splash, never a white page) while Supabase starts.
   runApp(const _Start());
+  // A newer build on Google Play: Play's update screen on opening the app.
+  AppUpdater.start();
 }
 
 /// Starts Supabase (it reads the saved sign-in from the phone; the network is used afterwards, with time limits), then

@@ -47,8 +47,10 @@ class LineEditor extends ConsumerStatefulWidget {
 class _LineEditorState extends ConsumerState<LineEditor> {
   late final DraftLine _l = widget.line == null
       ? DraftLine()
-      : DraftLine(product: widget.line!.product, unit: widget.line!.unit, quantity: widget.line!.quantity, rate: widget.line!.rate,
-          taxId: widget.line!.taxId, description: widget.line!.description, account: widget.line!.account, entries: {...widget.line!.entries});
+      : (DraftLine(product: widget.line!.product, unit: widget.line!.unit, quantity: widget.line!.quantity, rate: widget.line!.rate,
+          taxId: widget.line!.taxId, description: widget.line!.description, account: widget.line!.account, entries: {...widget.line!.entries})
+        ..link = widget.line!.link
+        ..linkOrder = widget.line!.linkOrder);
   List<ProductUnit> _units = const [];
   final _rate = TextEditingController();
   final _description = TextEditingController();
@@ -85,6 +87,12 @@ class _LineEditorState extends ConsumerState<LineEditor> {
     final rate = await repo.rate(p.id, kind: widget.type.sign < 0 ? 1 : 2, date: widget.date);
     if (!mounted) return;
     setState(() {
+      // Another product: no longer the ordered line it came from.
+      if (picked.id != _l.product?.id) {
+        _l
+          ..link = 0
+          ..linkOrder = '';
+      }
       _l.product = picked;
       _units = p.units;
       _l.unit = p.units.firstOrNull;

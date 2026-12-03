@@ -92,9 +92,10 @@ class TrialBalanceScreen extends ConsumerWidget {
   }
 }
 
-/// Profit & Loss as a grid: each primary group in bold with its total, its accounts under it, Total income, Total
-/// expenses, and the net profit or net loss as the bold total; amounts show without a minus sign (the group says income
-/// or expense).
+/// Profit & Loss as a tree: each primary group in bold with its total, its sub groups (Masters › Account groups) under
+/// it in bold with theirs, each level indented further, and the accounts under their own group; then Total income,
+/// Total expenses, and the net profit or net loss as the bold total. Amounts show without a minus sign (the Dr/Cr
+/// column says income or expense).
 StatementTable profitAndLossTable(List<StatementRow> rows) {
   final out = <List<Object?>>[], bold = <int>{}, accounts = <(int, String)>[];
   final groups = <String, List<StatementRow>>{};
@@ -103,15 +104,32 @@ StatementTable profitAndLossTable(List<StatementRow> rows) {
   }
   // Income is a credit (Cr), an expense a debit (Dr): amount is income +, expense −.
   String side(double amount) => amount.abs() < 0.005 ? '' : amount > 0 ? 'Cr' : 'Dr';
+  String indent(int level) => '    ' * level;
+  // The lines under a group at [level] (the primary group is 0): accounts right under it first, then each sub group.
+  void tree(List<StatementRow> lines, int level) {
+    final direct = [for (final r in lines) if (r.path.length < level) r];
+    final subs = <String, List<StatementRow>>{};
+    for (final r in lines) {
+      if (r.path.length >= level) subs.putIfAbsent(r.path[level - 1], () => []).add(r);
+    }
+    for (final r in direct) {
+      out.add(['${indent(level)}${r.account}', r.amount.abs(), side(r.amount)]);
+      accounts.add((r.accountId, r.account));
+    }
+    for (final g in subs.entries) {
+      final total = g.value.fold<double>(0.0, (s, r) => s + r.amount);
+      bold.add(out.length);
+      out.add(['${indent(level)}${g.key}', total.abs(), side(total)]);
+      accounts.add((0, ''));
+      tree(g.value, level + 1);
+    }
+  }
   for (final g in groups.entries) {
     final total = g.value.fold<double>(0.0, (s, r) => s + r.amount);
     bold.add(out.length);
     out.add([g.key, total.abs(), side(total)]);
     accounts.add((0, ''));
-    for (final r in g.value) {
-      out.add(['    ${r.account}', r.amount.abs(), side(r.amount)]);
-      accounts.add((r.accountId, r.account));
-    }
+    tree(g.value, 1);
   }
   final income = rows.where((r) => r.amount > 0).fold<double>(0.0, (s, r) => s + r.amount);
   final expense = rows.where((r) => r.amount < 0).fold<double>(0.0, (s, r) => s - r.amount);

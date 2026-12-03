@@ -393,6 +393,16 @@ class PosRepository {
   /// Puts a suspended bill in the accounts: its receipts made again, its points earned.
   Future<RpcResult> approveBill(int id) async => RpcResult.fromJson(await _db.rpc<dynamic>('approve_pos_bill', params: {'p_id': id}));
 
+  /// A receipt the bill made was deleted (Entries › Receipt): the bill may be edited and paid again even with POS
+  /// Settings › Allow editing saved bills off. False on an older server.
+  Future<bool> receiptsDeleted(int id) async {
+    try {
+      return await _db.rpc<dynamic>('pos_receipts_deleted', params: {'p_bill': id}) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Deletes a POS bill with its receipts, payments and points.
   Future<RpcResult> deleteBill(int id) async => RpcResult.fromJson(await _db.rpc<dynamic>('delete_pos_bill', params: {'p_id': id}));
 

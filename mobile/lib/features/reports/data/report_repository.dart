@@ -119,7 +119,43 @@ class ReportRepository {
   /// Closing Stock accounts left out).
   Future<List<StatementRow>> profitAndLoss(Period p, {bool withStock = true}) async {
     final rows = await _parsed('report_profit_and_loss', {..._period(p), if (!withStock) 'p_stock_from_inventory': false}, StatementRow.fromJson);
-    return withStock ? rows : [for (final r in rows) if (!isStockRow(r)) r];
+    return withSubGroups(withStock ? rows : [for (final r in rows) if (!isStockRow(r)) r]);
+  }
+
+  /// Each account's sub groups (Masters › Account groups) between its primary group and itself, so Profit & Loss
+  /// shows as a tree. Without them (an error reading the groups) the lines stay under their primary group.
+  Future<List<StatementRow>> withSubGroups(List<StatementRow> rows) async {
+    final ids = {for (final r in rows) if (r.accountId != 0) r.accountId};
+    if (ids.isEmpty) return rows;
+    try {
+      final (groups, accounts) = await (
+        _db.select('fl_customermaster', 'fmasterid, fname, fgrpid').eq('fisgrp', 1),
+        _db.select('fl_customermaster', 'fmasterid, fgrpid').inFilter('fmasterid', ids.toList()),
+      ).wait;
+      int id(Object? v) => (v as num?)?.toInt() ?? 0;
+      final parent = {for (final g in groups) id(g['fmasterid']): id(g['fgrpid'])};
+      final name = {for (final g in groups) id(g['fmasterid']): '${g['fname'] ?? ''}'.trim()};
+      final groupOf = {for (final a in accounts) id(a['fmasterid']): id(a['fgrpid'])};
+      return [
+        for (final r in rows) r.withPath(subGroupPath(groupOf[r.accountId], parent, name)),
+      ];
+    } catch (_) {
+      return rows;
+    }
+  }
+
+  /// The groups from [group] up to (not including) its primary group (whose parent is -1 or none), top first.
+  static List<String> subGroupPath(int? group, Map<int, int> parent, Map<int, String> name) {
+    final path = <String>[];
+    final seen = <int>{};
+    var g = group;
+    while (g != null && g > 0 && seen.add(g)) {
+      final up = parent[g];
+      if (up == null || up <= 0 || up == g) break; // g is the primary group (or unknown)
+      path.add(name[g] ?? '');
+      g = up;
+    }
+    return path.reversed.where((n) => n.isNotEmpty).toList();
   }
 
   /// An opening or closing stock line of Profit & Loss: the inventory's value, or the Opening Stock (21) / Closing

@@ -16,6 +16,7 @@ import '../features/subscription/subscription_screens.dart';
 import '../features/transactions/application/voucher_providers.dart';
 import '../features/transactions/domain/voucher_types.dart';
 import '../features/transactions/presentation/estimation_paper.dart';
+import '../features/sales_orders/sales_order_screens.dart';
 import '../features/transactions/presentation/voucher_list_screen.dart';
 import 'brand.dart';
 import 'menu_catalog.dart';
@@ -39,7 +40,13 @@ Future<void> openNewVoucher(BuildContext context, VoucherType t) async {
 /// [t]'s vouchers of the working year (POS: the POS bills).
 Future<void> openVoucherList(BuildContext context, VoucherType t) async {
   final container = ProviderScope.containerOf(context);
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => t == VoucherTypes.pos ? const PosBillsScreen() : VoucherListScreen(type: t)));
+  await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => switch (t.index) {
+            4101 => const PosBillsScreen(),
+            // Each order with how far it is invoiced, delivered, closed.
+            3301 => const SalesOrdersScreen(),
+            _ => VoucherListScreen(type: t),
+          }));
   container.invalidate(recentVouchersProvider);
   container.invalidate(subscriptionProvider);
 }

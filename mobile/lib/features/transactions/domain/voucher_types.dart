@@ -74,6 +74,10 @@ class VoucherType {
   /// leave out Discount and Description.
   bool get salesNote => index == 3201 || index == 3401;
 
+  /// The Sales A/c box is hidden (the form keeps the default sales account): Estimation, Delivery Note and Sales Order
+  /// (which posts nothing either).
+  bool get hidesAccount => salesNote || index == 3301;
+
   /// Estimation's and Delivery Note's reports have no Sales A/c (the form hides it): no column, no "By Sales A/c"
   /// view, no filter.
   bool get accountHiddenInReports => salesNote;
@@ -101,6 +105,10 @@ abstract final class VoucherTypes {
       numberLabel: 'Debit Note No', orderNoLabel: 'Supplier Bill No', sign: -1);
   static const estimation = VoucherType(index: 3201, title: 'Estimation', partyLabel: 'Customer', accountLabel: 'Sales A/c',
       numberLabel: 'Estimation No', orderNoLabel: 'Customer Order No', sign: -1);
+  /// Sales Order: what a customer ordered; no stock or accounts move. Shown while Supply Chain Settings turn on Sales
+  /// Order into Sales Invoice: invoices are then made from what it still has pending (20270205000100_sales_orders.sql).
+  static const salesOrder = VoucherType(index: 3301, title: 'Sales Order', partyLabel: 'Customer', accountLabel: 'Sales A/c',
+      numberLabel: 'Sales Order No', orderNoLabel: 'Customer Order No', sign: -1, addShipping: true, financeOff: true);
   static const deliveryNote = VoucherType(index: 3401, title: 'Delivery Note', partyLabel: 'Customer', accountLabel: 'Sales A/c',
       numberLabel: 'Delivery Note No', orderNoLabel: 'Customer Order No', sign: -1, addShipping: true, financeOff: true);
   static const receipt = VoucherType(index: 701, title: 'Receipt', partyLabel: 'Received From', accountLabel: 'Cash / Bank',
@@ -143,6 +151,6 @@ abstract final class VoucherTypes {
       };
 
   /// The types the app enters (the server's save_voucher takes the rest too).
-  static const all = [salesInvoice, purchaseBill, salesReturn, purchaseReturn, estimation, deliveryNote, receipt, payment, pettyCash, journal, openingBalance,
+  static const all = [salesInvoice, purchaseBill, salesReturn, purchaseReturn, estimation, salesOrder, deliveryNote, receipt, payment, pettyCash, journal, openingBalance,
       openingStock, stockExcess, stockShortage];
 }

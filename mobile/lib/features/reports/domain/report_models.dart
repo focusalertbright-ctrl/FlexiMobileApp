@@ -201,7 +201,18 @@ class StatementRow {
         group = _s(j['groupname']),
         accountId = _i(j['faccid']),
         account = _s(j['accountname']),
-        amount = _d(j['amount']);
+        amount = _d(j['amount']),
+        path = const [];
+
+  StatementRow._withPath(StatementRow r, this.path)
+      : section = r.section,
+        group = r.group,
+        accountId = r.accountId,
+        account = r.account,
+        amount = r.amount;
+
+  /// The same line under the sub groups [path] (top first, the primary group left out).
+  StatementRow withPath(List<String> path) => StatementRow._withPath(this, path);
 
   /// P&L: the primary group ("SALES ACCOUNT", "Closing Stock"); Balance Sheet: "Assets" / "Liabilities".
   final String section;
@@ -209,6 +220,9 @@ class StatementRow {
   final int accountId;
   final String account;
   final double amount;
+
+  /// P&L: the sub groups between the primary group and the account, top first (empty: right under the primary group).
+  final List<String> path;
 }
 
 /// An open bill of Bill Outstanding.

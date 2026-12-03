@@ -296,7 +296,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bannerReadOnly')), findsOneWidget);
-    expect(find.text(readOnlyText), findsOneWidget);
+    // The day it ended, then why it is read-only.
+    expect(find.textContaining(RegExp(r'^Your free trial expired on .+\. ' + RegExp.escape(readOnlyText) + r'$')), findsOneWidget);
 
     await tester.tap(find.text('New'));
     await tester.pumpAndSettle();
@@ -406,5 +407,37 @@ void main() {
     await tester.pump();
     expect(subscriptionRefusals.value?.limitReached, isTrue);
     expect(errorMessage(const PostgrestException(message: 'x', code: '42501')), 'You do not have access to this company.');
+  });
+
+  test('the plan name and the day access runs to, shown to the customer', () {
+    final trialEnd = DateTime(2027, 1, 10);
+    SubscriptionStatus st(String plan, {DateTime? periodEnd, DateTime? paidUntil}) => SubscriptionStatus(
+        plan: plan, planTitle: plan == 'trial' ? 'Trial' : 'Standard', status: 'active', trialEndsAt: trialEnd,
+        limit: -1, used: 0, canWrite: true, periodEnd: periodEnd, paidUntil: paidUntil);
+    expect(planName(st('trial')), 'Free Trial');
+    expect(planName(st('standard')), 'Standard');
+    expect(planEndsOn(st('trial')), trialEnd);
+    // On the trial with a month bought ahead: access runs to the end of that month.
+    expect(planEndsOn(st('trial', paidUntil: DateTime(2027, 2, 10))), DateTime(2027, 2, 10));
+    expect(planEndsOn(st('standard', periodEnd: DateTime(2027, 3, 1))), DateTime(2027, 3, 1));
+    expect(planEndsOn(st('standard', periodEnd: DateTime(2027, 3, 1), paidUntil: DateTime(2027, 4, 1))), DateTime(2027, 4, 1));
+  });
+
+  testWidgets('the banner says the plan expiry from 10 days before, and after it', (tester) async {
+    Future<void> show(Map<String, dynamic> json) async {
+      await tester.pumpWidget(app(FakeSubscriptions(json), const Scaffold(body: SubscriptionBanner())));
+      await tester.pumpAndSettle();
+    }
+
+    await show(statusJson(trialLeft: const Duration(days: 12)));
+    expect(find.byKey(const Key('bannerTrial')), findsNothing);
+    await show(statusJson(trialLeft: const Duration(days: 9, hours: 12)));
+    expect(find.byKey(const Key('bannerTrial')), findsOneWidget);
+    expect(find.textContaining('Your free trial expires on'), findsOneWidget);
+    expect(find.textContaining('9 days left'), findsOneWidget);
+    // Expired, still allowed to enter (a grace): the day it ended.
+    await show(statusJson(trialLeft: const Duration(days: -2)));
+    expect(find.byKey(const Key('bannerExpired')), findsOneWidget);
+    expect(find.textContaining('Your free trial expired on'), findsOneWidget);
   });
 }

@@ -37,11 +37,16 @@ class DraftLine {
   /// The line's extra fields by column (fextra2: POS Sales' Remarks); the server keeps the visible ones.
   final Map<String, String> extras;
 
+  /// A Sales Invoice line made from a Sales Order line: that line's link id (0: none) and the order's number.
+  int link = 0;
+  String linkOrder = '';
+
   Map<String, dynamic> toJson() => {
         'productId': product?.id ?? 0, 'unitId': unit?.id ?? 0, 'quantity': quantity, 'rate': rate, 'taxId': taxId,
         'description': description, 'entries': entries,
         if (extras.values.any((v) => v.trim().isNotEmpty)) 'extras': {for (final e in extras.entries) if (e.value.trim().isNotEmpty) e.key: e.value.trim()},
         if (account != null) 'accountId': account!.id,
+        if (link > 0) 'link': link,
       };
 }
 

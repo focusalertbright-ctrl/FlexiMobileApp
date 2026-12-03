@@ -103,6 +103,12 @@ class FakePos implements PosRepository {
     return const RpcResult(ok: true, id: 41);
   }
 
+  /// The bills a receipt of which was deleted (Entries › Receipt).
+  Set<int> receiptsGone = {};
+
+  @override
+  Future<bool> receiptsDeleted(int id) async => receiptsGone.contains(id);
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

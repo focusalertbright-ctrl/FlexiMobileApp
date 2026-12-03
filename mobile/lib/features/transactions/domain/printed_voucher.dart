@@ -19,6 +19,7 @@ class PrintedVoucher {
         lines = [for (final l in (j['lines'] as List? ?? const [])) PrintedLine.fromJson(Map<String, dynamic>.from(l as Map))],
         custom = [for (final c in (j['custom'] as List? ?? const [])) (_s((c as Map)['label']), _s(c['value']))],
         footer = [for (final f in (j['footer'] as List? ?? const [])) (_s((f as Map)['label']), _n(f['value']))],
+        footerRates = {for (final f in (j['footer'] as List? ?? const [])) _s((f as Map)['label']): _n(f['rate'])},
         totals = {for (final e in ((j['totals'] as Map?) ?? const {}).entries) '${e.key}': _n(e.value)},
         points = j['points'] is Map ? _n((j['points'] as Map)['balance']) : null;
 
@@ -35,13 +36,43 @@ class PrintedVoucher {
   final List<PrintedLine> lines;
   final List<(String, String)> custom;
   final List<(String, double)> footer;
+
+  /// A footer amount's % by its label (a percentage input: "Discount" 5); 0 when given in rupees.
+  final Map<String, double> footerRates;
   final Map<String, double> totals;
 
   /// A POS bill to a customer: their loyalty points balance after this bill; null otherwise.
   final double? points;
 
   double total(String key) => totals[key] ?? 0;
+
+  /// The lines' discounts, as a positive amount.
+  double get lineDiscount => lines.fold(0.0, (t, l) => t + l.discount.abs());
+
+  /// The footer's discounts (Discount, Overall Dis...), as a positive amount.
+  double get billDiscount => footer.where((f) => isDiscountLabel(f.$1)).fold(0.0, (t, f) => t + f.$2.abs());
+
+  /// Everything the customer was given off: line and bill discounts.
+  double get savings => lineDiscount + billDiscount;
+
+  /// "Bill discount 5%": a footer discount's label with its %.
+  String footerLabel(String label) {
+    final rate = percentText(footerRates[label] ?? 0);
+    return rate.isEmpty ? label : '$label $rate';
+  }
 }
+
+/// A footer amount that is a discount (Discount, Overall Dis, Bill Disc...).
+bool isDiscountLabel(String label) => RegExp(r'\bdis', caseSensitive: false).hasMatch(label);
+
+/// "10%" for a rate worth printing: not 0, and at most 2 decimals (a rupee discount turned into an odd % prints none).
+String percentText(double rate) {
+  if (rate == 0 || ((rate * 100) - (rate * 100).roundToDouble()).abs() > 1e-6) return '';
+  return '${quantity(rate.abs())}%';
+}
+
+/// "You saved ₹70.00 on this bill" (empty without a discount).
+String savingsLine(PrintedVoucher v) => v.savings <= 0 ? '' : 'You saved Rs. ${money(v.savings)} on this bill';
 
 class PrintedAddress {
   PrintedAddress.fromJson(Object? json)
@@ -74,6 +105,7 @@ class PrintedLine {
         rate = _n(j['rate']),
         gross = _n(j['gross']),
         discount = _n(j['discount']),
+        discountRate = _n(j['discountRate']),
         packing = _n(j['packing']),
         freight = _n(j['freight']),
         taxable = _n(j['taxable']),
@@ -94,10 +126,19 @@ class PrintedLine {
   final List<(String, String)> extras;
 
   final String product, description, hsn, unit, account;
+  /// Disc % as entered (0 when the discount was given in rupees).
+  final double discountRate;
+
   final double quantity, rate, gross, discount, packing, freight, taxable, cgstRate, cgst, sgstRate, sgst, igstRate, igst, cess, total, debit, credit;
 
   double get gstRate => igstRate != 0 ? igstRate : cgstRate + sgstRate;
   double get gst => cgst + sgst + igst;
+
+  /// "Disc 10%" / "Disc" (rupees).
+  String get discountLabel {
+    final r = percentText(discountRate);
+    return r.isEmpty ? 'Disc' : 'Disc $r';
+  }
 }
 
 String _s(Object? v) => v == null ? '' : '$v'.trim();

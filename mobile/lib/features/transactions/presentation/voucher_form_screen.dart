@@ -15,6 +15,8 @@ import '../../masters/data/master_repositories.dart';
 import '../../masters/domain/master_models.dart';
 import '../../masters/presentation/account_screens.dart';
 import '../../masters/presentation/master_search.dart';
+import '../../sales_orders/sales_order_screens.dart';
+import '../../sales_orders/sales_orders.dart';
 import '../../security/rights.dart';
 import '../application/voucher_providers.dart';
 import '../data/voucher_repository.dart';
@@ -30,10 +32,13 @@ import 'voucher_actions.dart';
 /// Enter or edit a voucher. The totals follow the typing (the app's calculator); the server checks, recalculates and
 /// writes on save, and its messages appear on the fields they concern.
 class VoucherFormScreen extends ConsumerStatefulWidget {
-  const VoucherFormScreen({super.key, required this.type, this.id = 0});
+  const VoucherFormScreen({super.key, required this.type, this.id = 0, this.fromOrder = 0});
 
   final VoucherType type;
   final int id;
+
+  /// A new Sales Invoice made from this Sales Order: its customer and every line it still has pending.
+  final int fromOrder;
 
   @override
   ConsumerState<VoucherFormScreen> createState() => _VoucherFormScreenState();
@@ -67,6 +72,9 @@ class _VoucherFormScreenState extends ConsumerState<VoucherFormScreen> {
   late final Future<_Loaded> _loading = _load();
   RpcResult? _result;
   bool _busy = false;
+
+  /// Bumped when the Customer Order No is filled in from a Sales Order, so its box shows it.
+  int _orderFill = 0;
 
   /// Saved: the form only waits for the print question, nothing left to discard.
   bool _saved = false;
@@ -115,15 +123,16 @@ class _VoucherFormScreenState extends ConsumerState<VoucherFormScreen> {
         final accounts = await repo.choices(type, 'account', '');
         if (accounts.length == 1) draft.account = accounts.single;
         // A Sales Invoice starts on GST Sales.
-        if (type == VoucherTypes.salesInvoice || type.salesNote) draft.account ??= accounts.where((a) => a.name.trim().toLowerCase() == 'gst sales').firstOrNull;
+        if (type == VoucherTypes.salesInvoice || type.hidesAccount) draft.account ??= accounts.where((a) => a.name.trim().toLowerCase() == 'gst sales').firstOrNull;
         // Else the only account that is not SEZ / Exempted (the purchase account beside Exempted Purchase).
         final regular = accounts.where((a) => !isExemptAccount(a)).toList();
         if (regular.length == 1) draft.account ??= regular.single;
         // Estimation / Delivery Note hide the box (and Transaction Settings may hide it, or move it to each line): the
         // first regular sales account when none of the above.
-        if (type.salesNote || settings.accountMode != AccountMode.header) draft.account ??= regular.firstOrNull ?? accounts.firstOrNull;
+        if (type.hidesAccount || settings.accountMode != AccountMode.header) draft.account ??= regular.firstOrNull ?? accounts.firstOrNull;
       }
       if (type.kind == VoucherKind.journal) draft.journalLines.addAll([DraftJournalLine(), if (!type.singleAccount) DraftJournalLine()]);
+      if (widget.fromOrder > 0) await _fillFromOrder(draft, widget.fromOrder);
     } else {
       final voucher = await stored;
       if (voucher == null) throw StateError('${type.title} not found. It may have been deleted.');
@@ -200,8 +209,60 @@ class _VoucherFormScreenState extends ConsumerState<VoucherFormScreen> {
         description: '${l['description'] ?? ''}',
         account: lineAccountOf[(l['accountId'] as num?)?.toInt() ?? 0],
         entries: {for (final e in (l['entries'] as Map? ?? const {}).entries) '${e.key}': (e.value as num).toDouble()},
-      ));
+      )
+        ..link = (l['link'] as num?)?.toInt() ?? 0
+        ..linkOrder = '${l['linkOrder'] ?? ''}'.trim());
     }
+  }
+
+  /// A new invoice from a Sales Order: its customer and the lines it still has pending.
+  Future<void> _fillFromOrder(VoucherDraft d, int orderId) async {
+    final pending = await ref.read(salesOrderRepositoryProvider).pending(orderId: orderId);
+    if (pending.isEmpty) return;
+    final (party, lines) = await (
+      ref.read(customerRepositoryProvider).option(pending.first.partyId),
+      linesFromOrders(ref.read(productRepositoryProvider), pending),
+    ).wait;
+    d.party = party;
+    d.partyState = party?.tag ?? 0;
+    d.lines.addAll(lines);
+    _takeCustomerOrder(d, pending);
+  }
+
+  /// The order's Customer Order No and Date into the invoice's own boxes (unless already typed in).
+  void _takeCustomerOrder(VoucherDraft d, Iterable<PendingOrderLine> from) {
+    final (no, date) = customerOrderOf(from);
+    if (no.isEmpty || d.orderNo.trim().isNotEmpty) return;
+    d
+      ..orderNo = no
+      ..orderDate = date;
+    _orderFill++;
+  }
+
+  /// Sales Invoice: lines from the Sales Orders still pending (the customer's, with Customer Only), each with how much
+  /// to take.
+  Future<void> _fromOrders(_Loaded x, VoucherDraft d) async {
+    final sc = await ref.read(supplyChainProvider.future);
+    if (!mounted) return;
+    if (sc.customerOnly && d.party == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Select the ${type.partyLabel.toLowerCase()} first: their Sales Orders are listed.')));
+      return;
+    }
+    final taken = {for (final l in d.lines) if (l.link > 0) l.link};
+    final picked = await showPendingOrderPicker(context,
+        partyId: sc.customerOnly ? d.party!.id : 0, excludeId: d.id, skip: taken, title: sc.customerOnly ? d.party!.name : 'All customers');
+    if (picked == null || picked.isEmpty || !mounted) return;
+    final lines = await linesFromOrders(ref.read(productRepositoryProvider), picked.keys.toList(), quantities: {for (final e in picked.entries) e.key.link: e.value});
+    if (!mounted) return;
+    if (d.party == null && picked.isNotEmpty) {
+      await _pickParty(d, await ref.read(customerRepositoryProvider).option(picked.keys.first.partyId));
+    }
+    setState(() {
+      // A form opened empty has one blank line to start with: the order's lines take its place.
+      d.lines.removeWhere((l) => l.product == null);
+      d.lines.addAll(lines);
+      _takeCustomerOrder(d, picked.keys);
+    });
   }
 
   /// Does this voucher adjust bills (save_voucher's bill_wise)? Receipts and payments always; journals on their first
@@ -499,7 +560,7 @@ class _VoucherFormScreenState extends ConsumerState<VoucherFormScreen> {
             MasterField(key: const Key('party'), label: type.partyLabel, value: d.party, errorText: err('partyId'), search: (q) => repo.choices(type, 'party', q),
                 onChanged: (p) => _pickParty(d, p), create: _newAccount),
             gap(),
-            if (!type.salesNote && x.settings.accountMode == AccountMode.header) ...[
+            if (!type.hidesAccount && x.settings.accountMode == AccountMode.header) ...[
               MasterField(key: const Key('account'), label: type.accountLabel, value: d.account, errorText: err('accountId'), search: (q) => repo.choices(type, 'account', q),
                   onChanged: (a) => _pickAccount(x, d, a)),
               gap(),
@@ -547,9 +608,9 @@ class _VoucherFormScreenState extends ConsumerState<VoucherFormScreen> {
           if (type.kind == VoucherKind.inventory) ...[
             // Sales Invoice: the customer's order no and date; Purchase Bill / Debit Note: the supplier's bill no and date
             // (the voucher's date when none is picked, never after it).
-            if (type == VoucherTypes.salesInvoice || type.supplierBillDate)
+            if (type == VoucherTypes.salesInvoice || type == VoucherTypes.salesOrder || type.supplierBillDate)
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: FormText(fieldKey: const Key('orderNo'), label: type.orderNoLabel + (type.orderNoRequired ? ' *' : ''), initial: d.orderNo,
+                Expanded(child: FormText(key: ValueKey('orderNo-$_orderFill'), fieldKey: const Key('orderNo'), label: type.orderNoLabel + (type.orderNoRequired ? ' *' : ''), initial: d.orderNo,
                     error: err('customerOrderNo'), onChanged: (v) => d.orderNo = v)),
                 const SizedBox(width: 8),
                 Expanded(
@@ -592,10 +653,17 @@ class _VoucherFormScreenState extends ConsumerState<VoucherFormScreen> {
             Text('Lines', style: Theme.of(context).textTheme.titleMedium),
             for (final message in lineErrors) Text(message, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             for (var i = 0; i < d.lines.length; i++) _lineTile(context, x, d, i),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(onPressed: () => _editLine(x, d, null), icon: const Icon(Icons.add), label: Text(context.tr('Add line'))),
-            ),
+            Wrap(spacing: 8, children: [
+              TextButton.icon(onPressed: () => _editLine(x, d, null), icon: const Icon(Icons.add), label: Text(context.tr('Add line'))),
+              // Supply Chain Settings: Sales Order into Sales Invoice.
+              if (type == VoucherTypes.salesInvoice && (ref.watch(supplyChainProvider).value?.salesOrders ?? false))
+                TextButton.icon(
+                  key: const Key('fromSalesOrder'),
+                  onPressed: () => _fromOrders(x, d),
+                  icon: const Icon(Icons.playlist_add_check),
+                  label: const Text('From Sales Order'),
+                ),
+            ]),
           ],
           if (type.kind == VoucherKind.cashBank) ...[
             FormText(label: 'Amount', initial: amountText(d.amount), error: err('amount'), keyboard: const TextInputType.numberWithOptions(decimal: true),
@@ -686,10 +754,17 @@ class _VoucherFormScreenState extends ConsumerState<VoucherFormScreen> {
     final l = d.lines[i];
     final a = d.lineAmounts(x.settings, l, taxes: x.taxes, companyState: x.companyState);
     // Transaction Settings choose the Sales A/c on each line: the line shows its own.
-    final perLine = x.settings.accountMode == AccountMode.body && !type.salesNote;
+    final perLine = x.settings.accountMode == AccountMode.body && !type.hidesAccount;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text(l.product?.name ?? ''),
+      title: Text.rich(TextSpan(children: [
+        TextSpan(text: l.product?.name ?? ''),
+        // Made from a Sales Order line.
+        if (l.link > 0)
+          TextSpan(
+              text: '  · SO ${l.linkOrder.isEmpty ? '' : l.linkOrder}',
+              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600, fontSize: 12)),
+      ])),
       subtitle: Text('${amountText(l.quantity)} ${l.unit?.name ?? ''} × ${money(l.rate)}${x.taxes[l.taxId] != null && !type.stockOnly ? ' · ${x.taxes[l.taxId]!.name}' : ''}'
           '${perLine ? '\n${_result?.error('lines.$i.accountId') ?? l.account?.name ?? 'Select ${type.accountLabel}'}' : ''}'),
       isThreeLine: perLine,
@@ -705,7 +780,7 @@ class _VoucherFormScreenState extends ConsumerState<VoucherFormScreen> {
       builder: (_) => LineEditor(type: type, settings: x.settings, taxes: x.taxes, line: index == null ? null : d.lines[index], date: d.date,
           forcedTaxId: isExemptAccount(d.account) ? exemptTaxId(x.taxes) : null,
           // Each line its own account: a new line starts with the last line's (else the default one).
-          lineAccounts: x.settings.accountMode == AccountMode.body && !type.salesNote
+          lineAccounts: x.settings.accountMode == AccountMode.body && !type.hidesAccount
               ? (search: (q) => ref.read(voucherRepositoryProvider).choices(type, 'account', q), label: type.accountLabel,
                   initial: d.lines.lastOrNull?.account ?? d.account,
                   error: index == null ? null : _result?.error('lines.$index.accountId'))

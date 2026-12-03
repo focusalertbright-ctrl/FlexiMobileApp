@@ -236,6 +236,19 @@ class SubscriptionStatus {
   Plan? planNamed(String name) => plans.where((p) => p.plan == name).firstOrNull;
 }
 
+/// "Free Trial", "Standard": the customer's plan as Home and More show it.
+String planName(SubscriptionStatus s) => s.plan == 'trial' ? 'Free Trial' : s.planTitle;
+
+/// The day access runs to: the end of the trial or of the last period paid for (one bought ahead included),
+/// whichever is later; null when neither is known.
+DateTime? planEndsOn(SubscriptionStatus s) {
+  final paid = s.paidUntil ?? (s.plan != 'trial' ? s.periodEnd : null);
+  final trial = s.plan == 'trial' || paid == null ? s.trialEndsAt : null;
+  if (paid == null) return trial;
+  if (trial == null) return paid;
+  return paid.isAfter(trial) ? paid : trial;
+}
+
 /// The month or year a payment buys, as the server will give it on approval: from the end of the trial or of the
 /// last period bought (a period bought ahead included), else today.
 (DateTime, DateTime) billingPeriod(SubscriptionStatus s, [BillingCycle cycle = BillingCycle.monthly]) {

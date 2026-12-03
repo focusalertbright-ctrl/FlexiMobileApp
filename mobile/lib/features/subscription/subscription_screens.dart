@@ -17,6 +17,9 @@ import 'subscription.dart';
 const readOnlyText = 'Your free trial has expired. You are currently in Read-Only mode. Please upgrade your plan to resume data entry.';
 const pendingText = 'Payment verification in progress. Full access will be restored shortly upon confirmation.';
 
+/// How many days before the plan or the trial ends the banner starts saying so.
+const expiryWarningDays = 10;
+
 String limitText(int used, int limit) => 'Monthly transaction limit reached ($used/$limit). Please upgrade your plan to continue adding transactions.';
 
 String transactionsText(int limit) => limit < 0 ? 'Unlimited transactions' : '${quantity(limit.toDouble())} transactions / month';
@@ -112,11 +115,15 @@ class SubscriptionBanner extends ConsumerWidget {
           foreground: scheme.onTertiaryContainer,
           action: s.canWrite ? null : 'Details');
     }
+    final ends = planEndsOn(s);
+    final expired = ends != null && !DateTime.now().isBefore(ends);
     if (!s.canWrite) {
       return strip(
           key: const Key('bannerReadOnly'),
           icon: Icons.lock_outline,
-          text: s.readOnlyMessage ?? readOnlyText,
+          // After expiry: the day it ended first.
+          text: [if (expired) '${s.plan == 'trial' ? 'Your free trial' : 'Your ${s.planTitle} plan'} expired on ${day(ends)}.', s.readOnlyMessage ?? readOnlyText]
+              .join(' '),
           background: scheme.errorContainer,
           foreground: scheme.onErrorContainer,
           action: 'Upgrade');
@@ -140,24 +147,28 @@ class SubscriptionBanner extends ConsumerWidget {
           action: 'Upgrade');
     }
     if (!s.plansEnabled) return const SizedBox.shrink(); // trial ending and renewal only point to the plans
-    final trialLeft = s.plan == 'trial' ? s.trialDaysLeft : null;
-    if (trialLeft != null && trialLeft < 7) {
+    // From 10 days before the plan (or the trial) ends: the day it ends and the days left.
+    final left = ends == null || expired ? null : ends.difference(DateTime.now()).inDays;
+    if (left != null && left < expiryWarningDays) {
+      final what = s.plan == 'trial' ? 'Your free trial' : 'Your ${s.planTitle} plan';
       return strip(
-          key: const Key('bannerTrial'),
+          key: Key(s.plan == 'trial' ? 'bannerTrial' : 'bannerRenew'),
           icon: Icons.timer_outlined,
-          text: trialLeft == 0 ? 'Your free trial ends today.' : 'Your free trial ends in $trialLeft day${trialLeft == 1 ? '' : 's'}.',
-          background: scheme.secondaryContainer,
-          foreground: scheme.onSecondaryContainer,
-          action: 'Choose plan');
+          text: left == 0
+              ? '$what expires today (${day(ends!)}).'
+              : '$what expires on ${day(ends!)} - $left day${left == 1 ? '' : 's'} left.',
+          background: left <= 3 ? scheme.errorContainer : scheme.secondaryContainer,
+          foreground: left <= 3 ? scheme.onErrorContainer : scheme.onSecondaryContainer,
+          action: s.plan == 'trial' ? 'Choose plan' : 'Renew');
     }
-    final paidLeft = s.plan != 'trial' ? s.periodDaysLeft : null;
-    if (paidLeft != null && paidLeft < 5) {
+    // Expired but still open (a grace the platform administrator gave): say so all the same.
+    if (expired) {
       return strip(
-          key: const Key('bannerRenew'),
-          icon: Icons.timer_outlined,
-          text: 'Your ${s.planTitle} plan ends on ${day(s.periodEnd!)}.',
-          background: scheme.secondaryContainer,
-          foreground: scheme.onSecondaryContainer,
+          key: const Key('bannerExpired'),
+          icon: Icons.event_busy,
+          text: '${s.plan == 'trial' ? 'Your free trial' : 'Your ${s.planTitle} plan'} expired on ${day(ends)}.',
+          background: scheme.errorContainer,
+          foreground: scheme.onErrorContainer,
           action: 'Renew');
     }
     return const SizedBox.shrink();
@@ -182,11 +193,12 @@ class SubscriptionSummary extends StatelessWidget {
       _ when s.onTrial && s.plan == 'trial' => ('Free trial', const Color(0xFF0284C7)),
       _ => ('Active', const Color(0xFF16A34A)),
     };
-    final when = s.plan == 'trial'
-        ? (s.onTrial ? 'Trial ends ${day(s.trialEndsAt)}' : 'Trial ended ${day(s.trialEndsAt)}')
-        : s.periodEnd == null
-            ? ''
-            : (DateTime.now().isBefore(s.periodEnd!) ? 'Renews by ${day(s.periodEnd!)}' : 'Ended ${day(s.periodEnd!)}');
+    final ends = planEndsOn(s);
+    final when = s.exempt || ends == null
+        ? ''
+        : DateTime.now().isBefore(ends)
+            ? 'Valid till ${day(ends)}${_daysLeft(ends)}'
+            : 'Expired on ${day(ends)}';
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -226,11 +238,30 @@ class SubscriptionSummary extends StatelessWidget {
                 color: s.limitReached ? scheme.error : null,
               ),
             ),
+            // Straight to the plans from More (the plans screen itself lists them below).
+            if (onTap != null && s.plansEnabled && !s.exempt) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  key: const Key('upgradePlan'),
+                  onPressed: onTap,
+                  icon: const Icon(Icons.upgrade, size: 18),
+                  label: Text(s.plan == 'trial' || !s.canWrite ? 'Upgrade plan' : 'Upgrade / renew plan'),
+                ),
+              ),
+            ],
           ]),
         ),
       ),
     );
   }
+}
+
+/// " (12 days left)" while a fortnight or less is left.
+String _daysLeft(DateTime ends) {
+  final left = ends.difference(DateTime.now()).inDays;
+  return left > 14 ? '' : left == 0 ? ' (last day)' : ' ($left day${left == 1 ? '' : 's'} left)';
 }
 
 /// Subscription & upgrade: the plan in use, a payment waiting or turned down, and the four plans, billed monthly or

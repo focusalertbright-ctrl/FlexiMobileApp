@@ -372,6 +372,30 @@ void main() {
     expect(find.text('PS-26-27-0001 suspended'), findsOneWidget);
   });
 
+  testWidgets('POS Bills: a bill whose receipt was deleted offers Edit, though editing saved bills is off', (tester) async {
+    phone(tester);
+    Future<void> open(PosRepo repo) async {
+      await tester.pumpWidget(const SizedBox()); // a fresh screen each time
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ...overridesFor(repo),
+          financialYearProvider.overrideWith((ref) async => FinancialYear(id: 1, name: '2026-27', start: DateTime(2026, 4, 1), end: DateTime(2027, 3, 31))),
+        ],
+        child: const MaterialApp(home: PosBillsScreen()),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PS-26-27-0001'));
+      await tester.pumpAndSettle();
+    }
+
+    await open(PosRepo());
+    expect(find.byKey(const Key('posEditBill')), findsNothing);
+    expect(find.byKey(const Key('posReceiptsGone')), findsNothing);
+    await open(PosRepo()..receiptsGone = {37});
+    expect(find.byKey(const Key('posEditBill')), findsOneWidget);
+    expect(find.byKey(const Key('posReceiptsGone')), findsOneWidget);
+  });
+
   testWidgets('POS Bills: payment mode filter, search and the customer-wise / payment mode-wise views', (tester) async {
     phone(tester);
     final repo = TwoBillsPos();

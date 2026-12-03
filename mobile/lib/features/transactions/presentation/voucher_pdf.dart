@@ -92,7 +92,7 @@ Future<Uint8List> _voucherPdf(VoucherType type, PrintedVoucher v, {Bank? bank, U
   final otherCustom = [for (final c in v.custom) if (!inBox(c.$1)) c];
   final details = [
     if (v.orderNo.isNotEmpty) (type.orderNoLabel, v.orderNo),
-    if (v.orderNo.isNotEmpty && v.orderDate != null && type == VoucherTypes.salesInvoice) ('Customer Order Date', day(v.orderDate!)),
+    if (v.orderNo.isNotEmpty && v.orderDate != null && (type == VoucherTypes.salesInvoice || type == VoucherTypes.salesOrder)) ('Customer Order Date', day(v.orderDate!)),
     ...boxCustom,
   ];
 
@@ -127,7 +127,8 @@ Future<Uint8List> _voucherPdf(VoucherType type, PrintedVoucher v, {Bank? bank, U
               cell(l.hsn),
               cell('${quantity(l.quantity)} ${l.unit}'.trim(), right: true),
               cell(money(l.rate), right: true),
-              if (hasDiscount) cell(money(l.discount), right: true),
+              // The discount off the line, with its % under it.
+              if (hasDiscount) cell(l.discount == 0 ? '-' : '-${money(l.discount.abs())}${percentText(l.discountRate).isEmpty ? '' : '\n(${percentText(l.discountRate)})'}', right: true),
               if (hasPacking) cell(money(l.packing), right: true),
               if (hasFreight) cell(money(l.freight), right: true),
               cell(money(l.taxable), right: true),
@@ -343,7 +344,7 @@ Future<Uint8List> _voucherPdf(VoucherType type, PrintedVoucher v, {Bank? bank, U
                       // The line charges, so the box adds up to the taxable value (the header's gross includes the tax).
                       if (hasDiscount || hasPacking || hasFreight) ...[
                         totalRow('Gross value', sum((l) => l.gross)),
-                        if (hasDiscount) totalRow('Discount', sum((l) => l.discount)),
+                        if (hasDiscount) totalRow('Less: Item discount', -sum((l) => l.discount.abs())),
                         if (hasPacking) totalRow('Packing', sum((l) => l.packing)),
                         if (hasFreight) totalRow('Freight', sum((l) => l.freight)),
                       ],
@@ -354,10 +355,19 @@ Future<Uint8List> _voucherPdf(VoucherType type, PrintedVoucher v, {Bank? bank, U
                       if (v.total('cess') != 0) totalRow('Cess', v.total('cess')),
                       // A POS bill's payment (Cash, UPI, Paid, Change...) is printed apart: only what changes the total here.
                       for (final (label, value) in v.footer)
-                        if (type != VoucherTypes.pos || !posPayment.contains(label)) totalRow(label, value),
+                        if (type != VoucherTypes.pos || !posPayment.contains(label))
+                          isDiscountLabel(label) ? totalRow('Less: ${v.footerLabel(label)}', -value.abs()) : totalRow(label, value),
                       if (v.total('roundOff') != 0) totalRow('Round off', v.total('roundOff')),
                       pw.Divider(color: rule),
                       totalRow('Total', net, strong: true),
+                      // What the line and bill discounts saved, highlighted.
+                      if (v.savings > 0)
+                        pw.Container(
+                          margin: const pw.EdgeInsets.only(top: 6),
+                          padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          decoration: pw.BoxDecoration(color: const PdfColor.fromInt(0xFFDCFCE7), borderRadius: pw.BorderRadius.circular(4)),
+                          child: pw.Text(savingsLine(v), style: bold.copyWith(color: const PdfColor.fromInt(0xFF166534)), textAlign: pw.TextAlign.center),
+                        ),
                     ]),
                   ),
                 ],

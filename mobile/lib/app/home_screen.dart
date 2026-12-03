@@ -483,6 +483,8 @@ class _CompanyHeader extends StatelessWidget {
                           const Icon(Icons.arrow_drop_down, color: Colors.white, size: 16),
                         ])),
                       ),
+                    // The plan and the day it runs to; tapping it opens Plans & billing to upgrade.
+                    const _PlanPill(),
                   ]),
                 ],
               ),
@@ -496,6 +498,39 @@ class _CompanyHeader extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "Standard · till 12 Jan 2027" on Home's header: the customer's plan and its expiry, a tap from the upgrade.
+/// Hidden for the platform administrator and while the plans are off.
+class _PlanPill extends ConsumerWidget {
+  const _PlanPill();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(subscriptionProvider).value;
+    if (s == null || s.exempt || !s.plansEnabled) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    final ends = planEndsOn(s);
+    final expired = ends != null && !DateTime.now().isBefore(ends);
+    return InkWell(
+      key: const Key('planPill'),
+      onTap: () => openPlans(context),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+            color: expired ? Colors.red.withValues(alpha: .55) : Colors.white.withValues(alpha: .18), borderRadius: BorderRadius.circular(20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.workspace_premium_outlined, color: Colors.white, size: 14),
+          const SizedBox(width: 4),
+          Text(
+            [planName(s), if (ends != null) '${expired ? 'expired' : 'till'} ${day(ends)}'].join(' · '),
+            style: text.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+        ]),
       ),
     );
   }

@@ -666,8 +666,10 @@ class _PosPointsScreenState extends ConsumerState<PosPointsScreen> {
 /// opens it in POS), delete (with its receipts, payments and points). True when it was edited or deleted.
 Future<bool> showPosBill(BuildContext context, WidgetRef ref, PosBillRow r) async {
   final access = accessOf(ref);
-  final canEdit = access.can('Pos', 'edit') &&
-      await ref.read(posRepositoryProvider).settings().then((s) => s.allowEdit, onError: (_) => false);
+  final pos = ref.read(posRepositoryProvider);
+  // Allow editing saved bills, or a receipt of this bill deleted (Entries › Receipt): open it to pay again.
+  final receiptsGone = access.can('Pos', 'edit') && !r.suspended && await pos.receiptsDeleted(r.id);
+  final canEdit = access.can('Pos', 'edit') && (receiptsGone || await pos.settings().then((s) => s.allowEdit, onError: (_) => false));
   if (!context.mounted) return false;
   final answer = await showModalBottomSheet<String>(
     context: context,
@@ -744,6 +746,13 @@ Future<bool> showPosBill(BuildContext context, WidgetRef ref, PosBillRow r) asyn
               ),
               const SizedBox(height: 8),
             ],
+            if (receiptsGone)
+              Padding(
+                key: const Key('posReceiptsGone'),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('A receipt of this bill was deleted. Edit the bill to choose how it was paid again.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error, fontWeight: FontWeight.w600)),
+              ),
             if (canEdit) ...[
               FilledButton.icon(
                 key: const Key('posEditBill'),
